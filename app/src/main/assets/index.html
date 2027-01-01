@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'wasm-unsafe-eval'; worker-src blob:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; form-action 'none'; base-uri 'none'">
+  <title>Handsoff SC</title>
+  <link rel="stylesheet" href="panel.css">
+  <script defer src="language.js"></script>
+  <script defer src="dictionary.js"></script>
+  <script defer src="recognizer.js"></script>
+  <script defer src="layouts.js"></script>
+  <script defer src="voice.js"></script>
+  <script defer src="panel.js"></script>
+</head>
+<body>
+<div id="deck">
+  <header>
+    <div class="brand"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M16 1L31 30 16 22 1 30ZM16 10L10 22 16 18 22 22Z"/></svg>Handsoff SC</div>
+    <button id="edit" aria-label="Редактор кнопок и профили"><span id="ship"></span><svg viewBox="0 0 24 24"><path d="M4 16 17 3l4 4L8 20l-5 1z M14 6l4 4"/></svg></button>
+    <button id="stats" aria-label="Телеметрия сервера"><svg viewBox="0 0 24 24"><path d="M1 12h5l4-9 4 18 4-9h5"/></svg><span id="rate">—</span> FPS</button>
+    <button id="talk" aria-label="Голосовые команды"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4m-4 0h8"/></svg><span id="voiceBadge" hidden></span><i hidden id="mute"></i></button>
+    <button id="link" aria-label="Подключение и настройки"><i></i><span>Демо</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 7h5m5 0h10M2 17h10m5 0h5"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg></button>
+  </header>
+  <main>
+    <section id="instruments" aria-label="Телеметрия">
+      <div class="topline"><span id="situation"></span><b id="mode"></b></div>
+      <div id="display"></div>
+      <div id="readings"></div>
+    </section>
+    <section id="actions" aria-label="Команды">
+      <div id="notice" role="status" hidden></div>
+      <div id="tools" hidden></div>
+      <div id="buttons"></div>
+    </section>
+  </main>
+  <nav aria-label="Разделы"></nav>
+</div>
+<div role="status" id="toast" hidden></div>
+<dialog id="settings">
+  <div class="row"><h2>Подключение</h2><button class="x" aria-label="Закрыть">×</button></div>
+  <div id="live" hidden><p id="liveText"></p><button class="secondary wide" id="disconnect">Отключиться</button></div>
+  <form id="pair" autocomplete="off">
+    <div class="choices"><button type="button" id="wifi" aria-pressed="true">Wi-Fi</button><button type="button" id="usb" aria-pressed="false">USB</button></div>
+    <p>На ПК откройте Options → Comms, FOIP, VR &amp; Head Tracking. Включите Game Telemetry. Для FPS сервера включите также Game Telemetry Debug Info.</p>
+    <div id="lanInfo">
+      <p>Выберите Local Services Access → External. Используйте только доверенную сеть. Игра передаёт код и данные без шифрования.</p>
+      <label>IPv4 игрового ПК<input id="ip" inputmode="decimal" placeholder="192.168.1.25" maxlength="15" required></label>
+    </div>
+    <p id="usbInfo" hidden>Оставьте Local Only. Подключите телефон по USB к своему ПК с ADB и выполните <code>adb reverse tcp:2942 tcp:2942</code>.</p>
+    <label>Game Telemetry Passphrase<input id="phrase" type="password" maxlength="256" placeholder="Код из игры" required autocomplete="new-password" spellcheck="false"></label>
+    <label class="check"><input type="checkbox" id="writable">Разрешить команды</label>
+    <small id="hint">Только показания. Код хранится в памяти до отключения.</small>
+    <p class="warning" id="error" role="alert"></p>
+    <button class="primary wide" type="submit" id="start">Подключиться</button>
+    <small id="web" hidden>Браузер показывает демо. Подключение доступно в приложениях Android и Windows.</small>
+  </form>
+  <button class="secondary wide" id="demo">Начать демо заново</button>
+  <button class="secondary wide" id="languageSettings">Language · Язык · Sprache · 语言</button>
+  <small>Handsoff SC 0.3 · Star Citizen 5.0</small>
+  <small>Независимый проект без поддержки и одобрения RSI и CIG. Профили хранятся на устройстве.</small>
+</dialog>
+<dialog id="editor" class="large">
+  <div class="row"><h2>Редактор кнопок</h2><button class="x" aria-label="Отменить правки">×</button></div>
+  <div class="editLayout">
+    <section>
+      <label id="scopeLabel" for="scope">Профиль корабля</label>
+      <select id="scope"></select>
+      <div id="slots"></div>
+    </section>
+    <section>
+      <label>Раздел<select id="section"></select></label>
+      <div class="editTabs"><button id="editKey">Кнопка</button><button id="editVoice">Голос</button></div>
+      <div id="keyFields">
+      <label id="slotLabel" for="assignment">Действие</label>
+      <select id="assignment"></select>
+      <label>Подпись<input id="caption" maxlength="14" autocomplete="off"></label>
+      </div>
+      <div id="voiceFields" hidden></div>
+      <small id="editorHint" role="status"></small>
+    </section>
+  </div>
+  <div class="editFoot"><button id="resetPage">Сбросить раздел</button><button id="savePage" class="primary wide">Сохранить</button></div>
+</dialog>
+<dialog id="diagnostics" class="large">
+  <div class="row"><h2>Телеметрия</h2><button class="x" aria-label="Закрыть телеметрию">×</button></div>
+  <div id="metrics"></div>
+</dialog>
+<dialog id="speaker">
+  <div class="row"><h2>Голосовые команды</h2><button class="x" aria-label="Закрыть">×</button></div>
+  <p id="voiceInfo" role="status"></p>
+  <button id="record" class="primary wide">Сказать команду</button>
+  <button class="secondary wide" id="handsFree">Без рук</button>
+  <p id="wakeExample"></p>
+  <form id="phraseTest" hidden><label>Пример голосовой команды<input id="utterance" autocomplete="off" placeholder="Включи фары" maxlength="80"></label><button class="primary wide" type="submit">Проверить фразу</button></form>
+  <small>Telegram TinyASR · До 5 секунд на фразу. Звук обрабатывается локально и не сохраняется.</small>
+  <small id="lifecycle"></small>
+  <details><summary>Список фраз</summary><div id="vocabulary"></div></details>
+</dialog>
+<dialog id="guard">
+  <h2 id="question"></h2>
+  <p id="warning"></p>
+  <div class="choices"><button class="x" autofocus>Отмена</button><button id="yes">Подтвердить</button></div>
+</dialog>
+<dialog id="languages">
+  <div class="hero"><svg viewBox="0 0 32 32" width="38" height="38"><path fill="currentColor" fill-rule="evenodd" d="M16 1L31 30 16 22 1 30ZM16 10L10 22 16 18 22 22Z"/></svg>Handsoff SC</div>
+  <h2>Language · Язык · Sprache · 语言</h2>
+  <div id="languageList">
+    <button lang="ru">Русский</button><button lang="en">English</button>
+    <button lang="de">Deutsch</button><button lang="zh">简体中文</button>
+  </div>
+  <small id="languageInfo"></small>
+</dialog>
+</body>
+</html>

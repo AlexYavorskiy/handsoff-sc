@@ -1,0 +1,39 @@
+# Handsoff SC 星际公民 5.0 控制面板
+
+[Русский](ru.md) · [English](../README.md) · [Deutsch](de.md) · **简体中文**
+
+本项目免费且独立开发，提供本地语音控制、按飞船型号切换的按钮布局和服务器遥测功能。项目未经 RSI 或 Cloud Imperium Games 认可或支持。
+
+[下载安卓版 APK](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.3.0/Handsoff-SC-0.3.0-Android.apk) · [下载 Windows 版 ZIP](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.3.0/Handsoff-SC-0.3.0-Windows-x64.zip) · [校验值](https://github.com/AlexYavorskiy/handsoff-sc/releases/tag/v0.3.0)
+
+![演示模式下的飞行面板](handsoff-zh.jpg)
+
+## 安装前须知
+
+这是预览版。目前已通过本地模拟服务和合成语音测试，尚未在真实游戏和实际麦克风上验证。语音识别可能出错。请先使用演示模式，执行操作后查看驾驶舱中的实际状态。
+
+- 安卓需要 Android 9 或更高版本及最新的 Android System WebView。下载并安装已签名的 APK。
+- Windows 10/11 x64 需要 .NET Framework 4.8 和 [WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)。核对校验值后解压整个 ZIP，运行 `Handsoff SC.exe`。EXE 未使用 Authenticode 签名。已包含 Java，无需手机。
+
+首次启动时选择简体中文，界面和普通话语音识别将同时切换。以后可以在连接设置中的 Language 选项更改语言，更改后需要重新连接。
+
+## 免提模式和自定义指令
+
+在演示模式中点击麦克风，选择**免提**并允许使用麦克风。图标变绿后说**“向量，开灯”**。等处理结束后再说下一句。此时仍可使用按钮和查看遥测数据。单次指令无需唤醒词。
+
+点击飞船名称旁的铅笔，选择按钮和**语音**，分别填写开启和关闭操作的短语，无需填写“向量”，然后保存。应用会按照飞船型号自动加载布局，同一型号共用配置。不同语言的短语分别保存。演示配置与游戏配置相互独立。高风险操作需要在屏幕上确认。
+
+再次点击麦克风可停止录音。Windows 使用系统默认麦克风，窗口最小化后仍可使用，点击通知区域的应用图标即可停止。安卓应用进入后台时会停止录音并断开连接。更换飞船、离开驾驶席或断开连接也会停止免提模式。
+
+## 连接游戏
+
+在游戏中打开 **Options → Comms, FOIP, VR & Head Tracking**，启用 **Game Telemetry**。如需查看服务器帧率、延迟和丢包率，请同时开启 **Game Telemetry Debug Info**。点击应用右上角的“演示”，输入 Game Telemetry Passphrase。请勿输入 RSI 账户密码。
+
+- 同一电脑上的 Windows 版或安卓 USB 连接请选择 **Local Only**。使用 USB 时，在可信电脑上授权手机并执行 `adb reverse tcp:2942 tcp:2942`。结束后执行 `adb reverse --remove tcp:2942` 并关闭 USB 调试。
+- 安卓 Wi-Fi 连接使用 **External** 和游戏电脑的局域网 IPv4 地址。连接码和数据以明文传输，仅在可信家庭网络中使用。请勿在路由器上转发端口，结束后恢复 **Local Only**。
+
+请先使用只读模式。需要控制飞船时，在游戏中开启 **Game Telemetry Actions**，在应用中勾选**允许指令**，重新连接，坐上驾驶席并关闭游戏菜单。
+
+## 隐私和支持
+
+Telegram TinyASR 在本地处理音频。应用不保存录音、转写文本、遥测历史或连接码。游戏只接收操作标识。要删除本地配置，请清除安卓应用数据，或退出 Windows 应用并删除 `%LOCALAPPDATA%\HandsoffSC` 文件夹。请参阅[隐私说明](../PRIVACY.md)。如需帮助或有隐私问题，请使用 [Issues](https://github.com/AlexYavorskiy/handsoff-sc/issues)，请勿公开个人信息、连接码或原始遥测数据。[私下报告安全漏洞](https://github.com/AlexYavorskiy/handsoff-sc/security/advisories/new)。

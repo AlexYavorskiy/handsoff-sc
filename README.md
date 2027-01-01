@@ -1,0 +1,51 @@
+# Handsoff SC
+
+[Русский](docs/ru.md) · **English** · [Deutsch](docs/de.md) · [简体中文](docs/zh.md)
+
+An independent, free cockpit panel for **Star Citizen Alpha 5.0**. Put an Android phone next to your controls or use a microphone on the gaming PC. The Windows app works on its own. Both apps use CIG’s local game telemetry API and process speech on your device.
+
+This community project is neither endorsed nor supported by RSI or Cloud Imperium Games.
+
+![Flight panel with server FPS and flight controls, using simulated data](docs/handsoff-en.jpg)
+
+## Download v0.3.0
+
+| Platform | Download | Requirements |
+| --- | --- | --- |
+| Android | [Signed APK](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.3.0/Handsoff-SC-0.3.0-Android.apk) | Android 9+ with current Android System WebView |
+| Windows | [Portable ZIP](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.3.0/Handsoff-SC-0.3.0-Windows-x64.zip) | Windows 10/11 x64, .NET Framework 4.8 and [WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) |
+
+[Release notes and SHA-256 checksums](https://github.com/AlexYavorskiy/handsoff-sc/releases/tag/v0.3.0) · [Privacy and support](PRIVACY.md) · [Build from source](BUILD.md)
+
+**Before installing**, read [what stays on your device](PRIVACY.md). This is a preview release. Tested with synthetic speech, simulated instruments and a local test gRPC service. A physical phone, live microphone and live game session still need testing. Recognition may miss or mishear words, including negation. Keep the primary flight controls within reach and check the cockpit after each command.
+
+## First flight
+
+1. **Install.** Open the APK on your phone, or extract the entire Windows ZIP and run `Handsoff SC.exe`. The Windows program has no Authenticode signature. Check its archive hash before running it. Java is bundled. When the app first opens, choose Russian, English, German or Simplified Chinese. To switch later, open connection settings → **Language**. Changing the language restarts the panel.
+2. **Try the demo.** Tap the microphone → **Hands-free**. Wait for the mic to turn green. Say **“Vector, lights on”**. Try the gear button or open the FPS display while listening. Tap the active microphone to stop. On Windows you can also click the notification area icon. Demo data and layouts are separate from live profiles.
+3. **Enable telemetry.** In the game open **Options → Comms, FOIP, VR & Head Tracking**. Turn on **Game Telemetry**. Enable **Game Telemetry Debug Info** for server FPS, client FPS, shard, frame times, ping and packet loss. Use only the Game Telemetry Passphrase. The app never asks for an RSI account password.
+4. **Connect read-only** from the top-right status button. Use the connection method below. Check the ship name and lights against the cockpit.
+5. **Enable controls.** Disconnect. Turn on **Game Telemetry Actions** in the game and **Allow actions** in the app, then reconnect. Sit in the pilot seat and close the game menu. Test with the lights first. Controls are limited to actions exposed by the current game client and ship.
+
+| Connection | Setup |
+| --- | --- |
+| Windows on the gaming PC | Leave **Local Services Access → Local Only**. Enter the passphrase. The app connects to loopback on TCP 2942. |
+| Android over USB | Leave **Local Only**. On a trusted PC with [ADB](https://developer.android.com/tools/releases/platform-tools) and an authorised phone run `adb reverse tcp:2942 tcp:2942`. Select **USB**. When done, run `adb reverse --remove tcp:2942` and disable USB debugging. |
+| Android over home Wi-Fi | Use **External** only on a trusted private LAN. Enter the PC's private IPv4 address and the passphrase. CIG's service transmits the code and data unencrypted. Never forward the port to the internet. Restore **Local Only** after use. |
+
+## Make it yours
+
+Select the pencil next to the ship name, then choose a section and a button. Assign actions, swap positions, clear slots or rename buttons. **Voice** lets you add one phrase for each direction without the wake word. Save the profile. For example, enter *light the way* for lights on and *go dark* for lights off. Then say “Vector, light the way”.
+
+![Two independent voice phrases for a single button](docs/handsoff-voice.jpg)
+
+- Profiles load automatically by ship class, with display name as a fallback. Two copies of the same model share one profile on the same device. Custom phrases belong to the button, model and language. Renaming a button preserves its phrases. Replacing it removes its custom phrases. Built-in commands remain available.
+- Single commands need no wake word. Hands-free expects **Vector** in English, **Вектор** in Russian, **Vektor** in German and **向量** in Mandarin. Allow up to five seconds per phrase. Wait for listening to resume after recognition. Use headphones to limit false triggers.
+- Hands-free frees the screen for buttons and telemetry. Opening the editor, settings or a confirmation pauses listening. Changing ships, leaving the pilot seat, opening the game menu or losing fresh data stops it. Android stops listening and disconnects when the app leaves the screen. Windows uses the default input and can listen while minimised. Closing the app stops capture.
+- Risky operations such as opening all doors, powering down engines or retracting gear by voice require on-screen approval. A spoken instruction maps to at most one action. No macros, automated gameplay, game memory access, injection or game-file modifications.
+
+## Project
+
+Built with [Star Citizen SDK sc-5.0.5](https://github.com/cig-oss/starcitizen-sdk/releases/tag/sc-5.0.5), the [5.0.0 telemetry API](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/) and [Telegram TinyASR](https://huggingface.co/TelegramMessenger/TinyASR). See [third-party credits and terms](THIRD_PARTY.md) and [CIG’s licence](app/src/main/assets/cig/LICENSE). All features are free. The repository publishes the project source for inspection and building. No separate open-source licence has been granted for the original application code.
+
+Use [Issues](https://github.com/AlexYavorskiy/handsoff-sc/issues) for support and general privacy questions. Never post credentials or raw telemetry. Follow [SECURITY.md](SECURITY.md) for private vulnerability reports.

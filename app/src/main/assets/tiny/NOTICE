@@ -1,0 +1,7 @@
+TinyASR · https://github.com/dkaraush/tinyasr
+Telegram Messenger · https://huggingface.co/TelegramMessenger/TinyASR
+Unmodified v10 WebAssembly engine (web/tinyasr.wasm) and v10 models en-ru-uk.tzf.gz, fr-de.tzf.gz and zh.tzf.gz.
+The selected recognition languages are ru, en, de and zh-Hans. Local filenames are ru.bin, de.bin and zh.bin.
+Apache License 2.0. Silero VAD (silero_vad.onnx.gz) is from the same model repository, MIT license.
+Training data attribution https://huggingface.co/datasets/espnet/yodas3
+The Java recorder and JavaScript integration are original Handsoff SC code. No Telegram account or service is used.
