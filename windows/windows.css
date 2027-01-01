@@ -1,0 +1,17 @@
+.key:not(.empty)::before {
+  content:counter(slot);
+  position:absolute;top:8px;left:9px;
+  min-width:20px;line-height:20px;border:1px solid currentColor;border-radius:6px;
+  font-size:12px;font-weight:600;opacity:.72
+}
+#buttons{counter-reset:slot}
+#buttons .key{counter-increment:slot}
+#pair .choices button {flex:1;min-height:50px;line-height:1.2}
+#lanInfo small{margin-bottom:10px}
+#lanInfo input{font-variant-numeric:tabular-nums}
+#settings .choices button{touch-action:manipulation}
+#languageSettings{margin-top:12px}
+#talk{min-height:48px}
+@media (max-height:510px),(max-width:780px){
+ .key:not(.empty)::before{font-size:10px;left:4px;top:3px;min-width:12px;line-height:14px;border:none}
+}

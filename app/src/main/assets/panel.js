@@ -277,7 +277,7 @@ function connectionSettings(){
   pauseVoice();
   const connected=['live','stale','connecting'].includes(state);
   $('live').hidden=!connected;
-  $('liveText').textContent=(native?.desktop?'Local Only':viaUsb?'USB':'Wi-Fi · '+$('ip').value)+' · '+
+  $('liveText').textContent=(native?.desktop?native.connectionName():viaUsb?'USB':'Wi-Fi · '+$('ip').value)+' · '+
     (state==='connecting'?tr('Подключение…'):catalog?.size?tr('Доступно команд: ')+catalog.size:tr('Только показания'));
   $('pair').hidden=connected;
   $('demo').textContent=state==='demo'?tr('Начать демо заново'):tr('Перейти в демо');

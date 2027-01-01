@@ -29,9 +29,10 @@ foreach($file in 'LICENSE','NOTICE'){Copy-Item "$deps/wv/$file.txt" "$dist/notic
 if(Test-Path 'THIRD_PARTY.md'){ Copy-Item 'THIRD_PARTY.md' "$dist/notices" -Force }
 if(Test-Path 'notices'){ Copy-Item 'notices/*' "$dist/notices" -Recurse -Force }
 Copy-Item 'app/src/main/assets/*' "$dist/ui" -Recurse -Force
-Copy-Item 'windows/windows.js' "$dist/ui" -Force
+Copy-Item 'windows/windows.js','windows/windows.css' "$dist/ui" -Force
 $html=Get-Content 'app/src/main/assets/index.html' -Raw
 $html=$html.Replace("default-src 'none';","default-src 'none'; connect-src 'self';").Replace(' file:','').Replace('<script defer src="language.js">','<script defer src="windows.js"></script><script defer src="language.js">')
+$html=$html.Replace('</head>','<link rel="stylesheet" href="windows.css"></head>')
 $options=@('/nologo','/target:winexe','/platform:x64','/optimize+','/codepage:65001',"/out:$dist/Handsoff SC.exe","/r:$dist/Microsoft.Web.WebView2.Core.dll","/r:$dist/Microsoft.Web.WebView2.WinForms.dll",'/r:System.Web.Extensions.dll')
 if(Test-Path 'windows/mark.ico'){$options+="/win32icon:$root\windows\mark.ico"}
 if($Check){

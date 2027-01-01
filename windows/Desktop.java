@@ -49,7 +49,7 @@ public final class Desktop {
                 link=new GameLink(()->System.nanoTime()/1000000L,(event,value)->{
                     if(session==generation)send(event,value);
                 });
-                link.open("127.0.0.1",msg.getString(1),msg.getBoolean(2),2942);
+                link.open(msg.getString(1),msg.getString(2),msg.getBoolean(3),2942);
                 break;
             case "press":
                 if(link!=null)link.press(msg.getString(1),msg.getString(2));

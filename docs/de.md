@@ -34,6 +34,12 @@ Im Spiel **Options → Comms, FOIP, VR & Head Tracking → Game Telemetry** akti
 
 Zuerst nur die Anzeige prüfen. Für Aktionen **Game Telemetry Actions** im Spiel und **Befehle erlauben** in der App einschalten und erneut verbinden. Pilotensitz einnehmen und Spielmenü schließen.
 
+## Laptop als zweites Cockpit
+
+Beide Rechner über LAN oder WLAN mit demselben vertrauenswürdigen Router verbinden. Auf dem Spiel-PC **External** einschalten und mit `ipconfig` die private IPv4 ermitteln. Auf dem Laptop **Demo → Spiel-PC im LAN** wählen, die IPv4 und die Game Telemetry Passphrase eingeben. Auf dem Spiel-PC wird keine Zusatzsoftware benötigt. Die Verbindung ist unverschlüsselt. Port 2942 nicht ins Internet freigeben. Danach **Local Only** wiederherstellen. Läuft das Spiel auf demselben PC, **Dieser PC** wählen.
+
+Touchscreen, Maus und das Standardmikrofon des Laptops sind verfügbar. Im aktiven Fenster bedienen **1–9** die nummerierten Tasten, **F1–F4** wechseln den Bereich und **M** öffnet die Spracheingabe oder stoppt das Mikrofon. Dialoge sperren diese Kürzel. Steuerachsen und Zielen bleiben am Spiel-PC.
+
 ## Datenschutz und Hilfe
 
 Telegram TinyASR verarbeitet Sprache lokal. Aufnahmen, Transkripte, Telemetrieverlauf und Zugangscode werden nicht gespeichert. Das Spiel erhält die Aktionskennung. Zum Löschen lokaler Profile die Android-App-Daten leeren oder nach dem Beenden unter Windows `%LOCALAPPDATA%\HandsoffSC` entfernen. [Datenschutz](../PRIVACY.md) · [Hilfe und Datenschutzfragen](https://github.com/AlexYavorskiy/handsoff-sc/issues) · [Vertrauliche Sicherheitsmeldung](https://github.com/AlexYavorskiy/handsoff-sc/security/advisories/new). Keine persönlichen Daten, Codes oder Telemetriedaten veröffentlichen.

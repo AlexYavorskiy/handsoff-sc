@@ -2,7 +2,7 @@
 
 [Русский](docs/ru.md) · **English** · [Deutsch](docs/de.md) · [简体中文](docs/zh.md)
 
-An independent, free cockpit panel for **Star Citizen Alpha 5.0**. Put an Android phone next to your controls or use a microphone on the gaming PC. The Windows app works on its own. Both apps use CIG’s local game telemetry API and process speech on your device.
+An independent, free cockpit panel for **Star Citizen Alpha 5.0**. Put an Android phone next to your controls or use a microphone on the gaming PC. The Windows app runs on the gaming PC or on a second PC on the same trusted network. Both apps use CIG’s local game telemetry API and process speech on your device.
 
 This community project is neither endorsed nor supported by RSI or Cloud Imperium Games.
 
@@ -29,9 +29,18 @@ This community project is neither endorsed nor supported by RSI or Cloud Imperiu
 
 | Connection | Setup |
 | --- | --- |
-| Windows on the gaming PC | Leave **Local Services Access → Local Only**. Enter the passphrase. The app connects to loopback on TCP 2942. |
+| Windows laptop or second PC | Select **Gaming PC on LAN**. Use **External** and the gaming PC’s private IPv4. Use a trusted network only. |
+| Windows on the gaming PC | Select **This PC**. Leave **Local Services Access → Local Only**. Enter the passphrase. The app connects to loopback on TCP 2942. |
 | Android over USB | Leave **Local Only**. On a trusted PC with [ADB](https://developer.android.com/tools/releases/platform-tools) and an authorised phone run `adb reverse tcp:2942 tcp:2942`. Select **USB**. When done, run `adb reverse --remove tcp:2942` and disable USB debugging. |
 | Android over home Wi-Fi | Use **External** only on a trusted private LAN. Enter the PC's private IPv4 address and the passphrase. CIG's service transmits the code and data unencrypted. Never forward the port to the internet. Restore **Local Only** after use. |
+
+## Laptop as a second cockpit
+
+1. Connect the gaming PC and the laptop to the same trusted router. Ethernet, Wi-Fi or a combination works. No app needs to run alongside the game on the first PC.
+2. On the gaming PC enable **Game Telemetry**, set **Local Services Access → External**, and run `ipconfig`. Take the IPv4 from the active adapter. The local CIG service is unencrypted. Keep it off public networks. Never forward port 2942 to the internet.
+3. On the laptop open Handsoff SC → **Demo → Gaming PC on LAN**. Enter the gaming PC's IPv4 and the telemetry passphrase. For input allow **Game Telemetry Actions** on the gaming PC and **Allow actions** on the laptop.
+4. Use the laptop's touch screen, mouse or default microphone. With the panel focused, use **1–9** in grid order, **F1–F4** for tabs and **M** to open voice control or stop listening. Key repeat and shortcuts inside dialogs are disabled. The shortcuts follow your layout. This is a button panel. Continuous steering and aiming stay on the gaming PC.
+5. If connection fails, check that the router allows communication between clients and TCP 2942 is reachable from the laptop on the private network. Avoid broad firewall exceptions. Disconnect and restore **Local Only** after use.
 
 ## Make it yours
 
