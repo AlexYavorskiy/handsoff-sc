@@ -54,7 +54,7 @@ function control(code,cache={}) {
   const list=cache[group] ||= fixedKeys(Math.min(group,3),group-3);
   return {...list[templates[group].indexOf(code)],code};
 }
-function currentSection(){return page===3?3+job:page;}
+function currentSection(){return page===4?0:page===3?3+job:page;}
 function keys(){
   const cache={};
   return layout(profiles,shipProfile(),currentSection()).map(({code,label})=>{
@@ -164,7 +164,7 @@ function profileChanged(){
   if($('editor').open)$('editor').close();
   if($('guard').open)$('guard').close();
   pending=null;
-  endVoice(true);
+  if(!crewVoiceOnly||!crew?.online)endVoice(true);
   if(state==='live' && id)notify(profiles[id]?tr('Загружен профиль · ')+data.ship:tr('Базовая раскладка · ')+data.ship);
 }
 function initLayout(){
@@ -225,9 +225,10 @@ function initLayout(){
     if(state==='demo') {
       if(key!==shipProfile())data={...demoFrame,ship:demoShips[key],shipKey:key};
       const index=Number($('section').value);
-      page=Math.min(index,3);job=Math.max(0,index-3);
+      page=page===4&&index===0?4:Math.min(index,3);job=Math.max(0,index-3);
+      saveScreen();
     }
-    render();notify(tr('Раскладка сохранена'));
+    render();profilesEdited();notify(tr('Раскладка сохранена'));
   };
   $('stats').onclick=()=>{ $('diagnostics').showModal();drawStats(); };
 }

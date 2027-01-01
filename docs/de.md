@@ -4,7 +4,7 @@
 
 Kostenloses, unabhängiges Cockpit mit lokaler Spracherkennung, Schiffsprofilen und Server-Telemetrie. Weder RSI noch Cloud Imperium Games unterstützen oder empfehlen dieses Projekt.
 
-[Android-APK](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.3.0/Handsoff-SC-0.3.0-Android.apk) · [Windows-ZIP](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.3.0/Handsoff-SC-0.3.0-Windows-x64.zip) · [Prüfsummen](https://github.com/AlexYavorskiy/handsoff-sc/releases/tag/v0.3.0)
+[Android-APK](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-SC-0.7.0-Android.apk) · [Windows-ZIP](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-SC-0.7.0-Windows-x64.zip) · [Prüfsummen](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/SHA256SUMS-0.7.0.txt) · [Crew im Browser](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-Crew-0.7.0.html) · [Änderungen in 0.7.0](https://github.com/AlexYavorskiy/handsoff-sc/releases/tag/v0.7.0)
 
 ## Vor der Installation
 
@@ -38,7 +38,19 @@ Zuerst nur die Anzeige prüfen. Für Aktionen **Game Telemetry Actions** im Spie
 
 Beide Rechner über LAN oder WLAN mit demselben vertrauenswürdigen Router verbinden. Auf dem Spiel-PC **External** einschalten und mit `ipconfig` die private IPv4 ermitteln. Auf dem Laptop **Demo → Spiel-PC im LAN** wählen, die IPv4 und die Game Telemetry Passphrase eingeben. Auf dem Spiel-PC wird keine Zusatzsoftware benötigt. Die Verbindung ist unverschlüsselt. Port 2942 nicht ins Internet freigeben. Danach **Local Only** wiederherstellen. Läuft das Spiel auf demselben PC, **Dieser PC** wählen.
 
-Touchscreen, Maus und das Standardmikrofon des Laptops sind verfügbar. Im aktiven Fenster bedienen **1–9** die nummerierten Tasten, **F1–F4** wechseln den Bereich und **M** öffnet die Spracheingabe oder stoppt das Mikrofon. Dialoge sperren diese Kürzel. Steuerachsen und Zielen bleiben am Spiel-PC.
+Touchscreen, Maus und das Standardmikrofon des Laptops sind verfügbar. Im aktiven Fenster bedienen **1–9** die nummerierten Tasten, **F1–F5** wechseln den Bereich und **M** öffnet die Spracheingabe oder stoppt das Mikrofon. Dialoge sperren diese Kürzel. Steuerachsen und Zielen bleiben am Spiel-PC.
+
+## Mit der Crew fliegen
+
+Öffne **Crew → Erstellen → Internet**, wähle Rufzeichen und Rolle und erstelle den Raum. Teile nur den achtstelligen Raumcode. Freunde wählen **Beitreten → Internet** oder öffnen die [Crew-Datei](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-Crew-0.7.0.html) in einem Browser mit WebRTC. Bis zu 16 Geräte einschließlich des Gastgebers können teilnehmen. Lass das Fenster des Gastgebers geöffnet. Sperre den Raum und starte die Bereitschaftsprüfung, sobald alle da sind.
+
+Im Browser lassen sich Rollen und Aufträge verwalten. Sprachbefehle erfordern die App und eine Bestätigung innerhalb von 15 Sekunden. Crew-Aufträge lösen keine Schiffsaktionen aus. Der Raum läuft auf dem Gerät des Gastgebers. Im Internet vermittelt PeerJS die Verbindung. WebRTC kann Relais einsetzen und Netzwerkadressen für Teilnehmer sichtbar machen. Bei Netzwerkproblemen ist ein Beitritt eventuell nicht möglich. Übungsmodus und LAN funktionieren ohne externe Vermittlung. Ports 2942–2944 geschlossen halten und weder Spielpassphrase noch Kopplungscode weitergeben.
+
+## Profile, Anzeigen und Landung
+
+Unter **Profile synchronisieren → Auf diesem PC** auf einem Windows-PC die private IP-Adresse wählen, die Freigabe starten und den Code anzeigen. Kopple damit nur eigene Geräte im selben vertrauenswürdigen LAN. Tastenbelegung, Beschriftungen und Sprachbefehle werden pro Schiffsmodell abgeglichen. Der Anzeigemodus bleibt lokal. Wähle **Instrumente** am Laptop und **Tasten** am Telefon.
+
+Unter **Landung** (F5) zeigt das Panel Vertikalgeschwindigkeit und den Höhenverlauf der letzten 15 Sekunden. Probiere **Testanflug** im Demomodus. Die optionalen Ansagen beziehen sich auf die Radarhöhe über Grund. Der Abstand des Fahrwerks zur Plattform kann abweichen. Bei fehlenden oder veralteten Daten verstummen die Ansagen. Der Pilot steuert den Anflug.
 
 ## Datenschutz und Hilfe
 

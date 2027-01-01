@@ -9,9 +9,12 @@ Use JDK 21, Android SDK Platform 35, Build Tools 35.0.0, Node.js 20+ and PowerSh
 node --test tools/panel.test.cjs
 node tools/asr.cjs
 node tools/demo.cjs
+node tools/crew-browser.cjs
 ```
 
 The debug APK is written to `app/build/outputs/apk/debug/`. The demo at `out/Handsoff-SC-demo.html` accepts typed commands and has no game bridge. Open it in a current Chromium browser or use `node tools/preview.cjs` and visit http://127.0.0.1:4557/.
+
+The Crew command builds `out/Handsoff-Crew-0.7.0.html` from the same room interface and bundled PeerJS as the apps. Open it in a current browser with WebRTC support. Creating or joining an Internet room uses external signaling. Use practice mode for an offline test. The browser client has no game or microphone bridge.
 
 The speech smoke test accepts an optional list of 16 kHz mono PCM16 WAV files, up to 5 seconds each. ASR_LANG accepts `ru`, `en`, `de` or `zh-Hans`. It loads the packaged engine and weights locally.
 

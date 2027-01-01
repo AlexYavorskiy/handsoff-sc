@@ -1,3 +1,42 @@
+# Handsoff SC · Changelog
+
+## Handsoff SC 0.7.0 · Crew, landing assistant and profile sync
+
+[Android APK](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-SC-0.7.0-Android.apk) · [Windows x64 ZIP](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-SC-0.7.0-Windows-x64.zip) · [Crew HTML](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-Crew-0.7.0.html) · [SHA-256](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/SHA256SUMS-0.7.0.txt)
+
+This release includes all changes since the public 0.3.0 build. Versions 0.4.0–0.6.0 were development builds.
+
+### 0.7.0 · Internet rooms
+
+- Host a room on your device. Friends enter an eight-character code without a VPN. The host keeps the app or tab open for the session.
+- Rotate an invitation without disconnecting the crew, lock the room, remove a participant or reconnect after an interruption.
+- Share the standalone HTML client with friends. Open the downloaded file locally in a WebRTC browser to host or join, pick roles, run a ready check and answer requests. Microphone and ship controls require the full app.
+
+### 0.6.0 · Handsoff Crew
+
+- Set up a LAN room with up to 16 participants including the host. Pick from eight roles, check readiness and send a request to one player or everyone. Recipients can accept, decline or report completion.
+- Try a practice room with two simulated players. In the full app, say “Crew, ready check” as host, then “Crew, confirm”. Voice requests expire after 15 seconds without confirmation. Crew messages never trigger ship actions.
+
+### 0.5.0 · Landing and display modes
+
+- Open **Landing** with F5 to see radar height, vertical speed, a 15-second altitude chart and gear status. Try **Test descent** in demo mode. Optional voice callouts cover 500 m down to 1 m and stop on missing or stale readings. Radar height above terrain can differ from wheel clearance.
+- Keep instruments on a laptop and buttons on a phone. Each device remembers its own display mode and callout settings.
+
+### 0.4.0 · Profile sync
+
+- Pair your own devices with a Windows host on a trusted LAN. Encrypted sync shares per-ship layouts, button names and voice phrases by language. Review conflicting edits before applying them.
+- Use a separate pairing key. Game credentials, live telemetry and audio stay out of profile sync and Crew.
+
+### Installation and limitations
+
+The signed Android APK updates 0.3.0. On Windows close the old app, extract the entire ZIP into a new folder and run `Handsoff SC.exe`. The EXE has no Authenticode signature. Check the SHA-256 file before installing. [Setup](https://github.com/AlexYavorskiy/handsoff-sc/blob/v0.7.0/README.md) · [Privacy](https://github.com/AlexYavorskiy/handsoff-sc/blob/v0.7.0/PRIVACY.md)
+
+Only Internet Crew uses PeerJS signaling and WebRTC. Peers may see network addresses and traffic may use a relay. Keep ports 2942–2944 private. Share only the room code. The connection depends on network conditions and service availability.
+
+65 automated tests passed. WebRTC was tested between clients on the same PC. Separate home networks, a physical Android device, a live microphone and a live game session remain unverified.
+
+Free independent community project. Neither endorsed nor supported by RSI or Cloud Imperium Games.
+
 ## Handsoff SC 0.3.0 · Public preview
 
 [English](README.md) · [Русский](docs/ru.md) · [Deutsch](docs/de.md) · [简体中文](docs/zh.md)

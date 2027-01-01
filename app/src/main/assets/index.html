@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'wasm-unsafe-eval'; worker-src blob:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; form-action 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src wss://0.peerjs.com; script-src 'self' file: 'wasm-unsafe-eval'; worker-src blob:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; form-action 'none'; base-uri 'none'">
   <title>Handsoff SC</title>
   <link rel="stylesheet" href="panel.css">
   <script defer src="language.js"></script>
@@ -11,6 +11,13 @@
   <script defer src="recognizer.js"></script>
   <script defer src="layouts.js"></script>
   <script defer src="voice.js"></script>
+  <script defer src="merge.js"></script>
+  <script defer src="sync.js"></script>
+  <script defer src="landing.js"></script>
+  <script defer src="room.js"></script>
+  <script defer src="peerjs.js"></script>
+  <script defer src="internet.js"></script>
+  <script defer src="crew.js"></script>
   <script defer src="panel.js"></script>
 </head>
 <body>
@@ -18,6 +25,7 @@
   <header>
     <div class="brand"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M16 1L31 30 16 22 1 30ZM16 10L10 22 16 18 22 22Z"/></svg>Handsoff SC</div>
     <button id="edit" aria-label="Редактор кнопок и профили"><span id="ship"></span><svg viewBox="0 0 24 24"><path d="M4 16 17 3l4 4L8 20l-5 1z M14 6l4 4"/></svg></button>
+    <button id="crewOpen" aria-label="Экипаж" title="Handsoff Crew"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 6 0 0 1 14 0v1M16 5a3 3 0 0 1 0 6M18 14q4 1 4 6"/></svg><i hidden id="crewBadge"></i></button>
     <button id="stats" aria-label="Телеметрия сервера"><svg viewBox="0 0 24 24"><path d="M1 12h5l4-9 4 18 4-9h5"/></svg><span id="rate">—</span> FPS</button>
     <button id="talk" aria-label="Голосовые команды"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4m-4 0h8"/></svg><span id="voiceBadge" hidden></span><i hidden id="mute"></i></button>
     <button id="link" aria-label="Подключение и настройки"><i></i><span>Демо</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 7h5m5 0h10M2 17h10m5 0h5"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg></button>
@@ -28,6 +36,36 @@
       <div id="display"></div>
       <div id="readings"></div>
     </section>
+    <section id="landing" aria-label="Посадка" hidden>
+      <div class="approachHead">
+        <b id="leg"></b>
+        <button id="trial" hidden>Тест снижения</button>
+        <button id="announce" aria-label="Голосовой отсчёт высоты" aria-pressed="false">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="waves" d="M15 8q4 4 0 8m3-11q7 7 0 14"/><path class="quiet" d="m16 9 6 6m-6 0 6-6"/></svg>
+          <span>Отсчёт</span>
+        </button>
+      </div>
+      <div class="landingData">
+        <div><label>Радиовысота</label><strong id="agl">—</strong><em>м</em></div>
+        <div><label>По вертикали</label><strong id="sink">—</strong><em>м/с</em></div>
+      </div>
+      <div id="trend">
+        <div class="range"><span id="rangeHi"></span><span id="rangeLo"></span></div>
+        <svg viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true">
+          <defs><linearGradient id="wash" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#4be7c5" stop-opacity=".26"/><stop offset="1" stop-color="#4be7c5" stop-opacity="0"/></linearGradient></defs>
+          <path class="grid" d="M0 0H400 M0 50H400 M0 100H400 M100 0V100 M200 0V100 M300 0V100 M399 0V100"/>
+          <path id="shade" fill="url(#wash)"/><path id="trace" fill="none" stroke="#68efd0" stroke-width="2.4" vector-effect="non-scaling-stroke"/>
+        </svg>
+        <i id="tip" hidden></i>
+        <span id="radarNote" hidden></span>
+      </div>
+      <div class="flightLine"><span>−15 <span>с</span></span><span><span>Скорость</span> <b id="groundSpeed"></b></span><span><span>Курс</span> <b id="bearing"></b></span></div>
+      <div class="landFlags">
+        <div><label>Шасси</label><b id="legGear"></b></div>
+        <div><label>VTOL</label><b id="legVtol"></b></div>
+        <div><label>Фары</label><b id="legLights"></b></div>
+      </div>
+    </section>
     <section id="actions" aria-label="Команды">
       <div id="notice" role="status" hidden></div>
       <div id="tools" hidden></div>
@@ -37,8 +75,89 @@
   <nav aria-label="Разделы"></nav>
 </div>
 <div role="status" id="toast" hidden></div>
+<button id="crewPing" hidden></button>
+<dialog id="crewDialog" class="large">
+  <div class="row crewHead">
+    <h2>Handsoff <b>Crew</b></h2>
+    <span id="crewSignal" role="status"></span>
+    <button class="x" aria-label="Закрыть">×</button>
+  </div>
+  <div id="crewSetup">
+    <div class="choices" id="crewModes">
+      <button id="crewCreate">Создать</button>
+      <button id="crewJoin">Войти</button>
+      <button id="crewDemo">Тренировка</button>
+    </div>
+    <div class="choices" id="crewRoute">
+      <button id="crewInternet">Интернет</button><button id="crewLan">Локальная сеть</button>
+    </div>
+    <form id="crewForm" autocomplete="off">
+      <div class="crewPair">
+        <label>Позывной<input id="crewName" maxlength="20" required placeholder="Vega" spellcheck="false"></label>
+        <label>Моя роль<select id="crewRole"></select></label>
+      </div>
+      <label id="crewNetwork">Сеть комнаты<select id="crewAddress"></select></label>
+      <label id="crewInvitation" hidden><span id="crewCodeLabel">Приглашение Crew</span><input id="crewCode" autocomplete="off" autocapitalize="characters" maxlength="100" placeholder="CREW1/…" type="password" spellcheck="false"></label>
+      <p id="crewHint"></p>
+      <button class="primary wide" id="crewConnect" type="submit"></button>
+      <button id="crewCancelConnect" type="button" class="secondary wide" hidden>Отмена</button>
+      <small id="crewPrivacy" hidden>PeerJS помогает установить связь. Участники могут видеть сетевые адреса друг друга. В некоторых сетях трафик идёт через TURN.</small>
+      <small>Комната работает отдельно от игры и синхронизации профилей. Коды игры и профилей сюда вводить не нужно.</small>
+    </form>
+  </div>
+  <div id="crewBoard" hidden>
+    <div class="crewBar">
+      <button id="crewInvite">Пригласить</button>
+      <button id="crewLock"></button>
+      <button id="crewVoice">Голос</button>
+      <button id="crewLeave"></button>
+    </div>
+    <div id="crewShare" hidden>
+      <small id="crewShareNote">Код действует до закрытия комнаты. Передавайте его только своим.</small>
+      <div class="row"><input id="crewSecret" readonly aria-label="Приглашение Crew"><button class="secondary" id="crewCopy">Копировать</button></div>
+      <button id="crewRotate" class="secondary wide" hidden>Сменить код</button>
+    </div>
+    <div class="crewGrid">
+      <div>
+        <div class="crewStrip"><span id="crewCount"></span><b id="crewScore"></b></div>
+        <div id="crewRoster"></div>
+        <button id="crewCheck" class="primary wide"></button>
+        <div id="crewRespond" class="choices">
+          <button data-ready="ready">Готов</button>
+          <button data-ready="wait">Нужна минута</button>
+          <button data-ready="problem">Проблема</button>
+        </div>
+      </div>
+      <div>
+        <div class="crewStrip"><span>Запрос экипажу</span></div>
+        <div class="crewPair">
+          <select id="crewTarget" aria-label="Кому"></select>
+          <select id="crewAction" aria-label="Запрос экипажу"></select>
+        </div>
+        <button id="crewSend" class="secondary wide">Отправить запрос</button>
+        <div id="crewTasks"></div>
+        <details id="crewCommands"><summary>Фразы для экипажа</summary><small id="crewExamples"></small></details>
+      </div>
+    </div>
+  </div>
+  <p id="crewError" role="alert"></p>
+</dialog>
+<dialog id="crewPrompt">
+  <h2>Handsoff Crew</h2>
+  <p id="crewQuestion"></p>
+  <small id="crewConfirmHint"></small>
+  <div class="choices"><button id="crewNo" autofocus>Отмена</button><button id="crewYes">Подтвердить</button></div>
+</dialog>
 <dialog id="settings">
   <div class="row"><h2>Подключение</h2><button class="x" aria-label="Закрыть">×</button></div>
+  <div id="screenRole">
+    <strong>Экран этого устройства</strong>
+    <div class="choices" role="group" aria-label="Экран этого устройства">
+      <button id="combined">Всё</button><button id="instrumentsOnly">Приборы</button><button id="buttonsOnly">Кнопки</button>
+    </div>
+    <small>Экран, вкладка и отсчёт сохраняются только здесь.</small>
+  </div>
+  <button class="secondary wide" id="syncOpen"><span>Синхронизация профилей</span><i></i></button>
   <div id="live" hidden><p id="liveText"></p><button class="secondary wide" id="disconnect">Отключиться</button></div>
   <form id="pair" autocomplete="off">
     <div class="choices"><button type="button" id="wifi" aria-pressed="true">Wi-Fi</button><button type="button" id="usb" aria-pressed="false">USB</button></div>
@@ -57,7 +176,7 @@
   </form>
   <button class="secondary wide" id="demo">Начать демо заново</button>
   <button class="secondary wide" id="languageSettings">Language · Язык · Sprache · 语言</button>
-  <small>Handsoff SC 0.3 · Star Citizen 5.0</small>
+  <small>Handsoff SC 0.7 · Star Citizen 5.0</small>
   <small>Независимый проект без поддержки и одобрения RSI и CIG. Профили хранятся на устройстве.</small>
 </dialog>
 <dialog id="editor" class="large">
@@ -101,6 +220,42 @@
   <h2 id="question"></h2>
   <p id="warning"></p>
   <div class="choices"><button class="x" autofocus>Отмена</button><button id="yes">Подтвердить</button></div>
+</dialog>
+<dialog id="syncDialog">
+  <div class="row"><h2>Синхронизация профилей</h2><button class="x" aria-label="Закрыть">×</button></div>
+  <div class="syncLine"><i></i><span id="syncState" role="status"></span></div>
+  <div id="syncSetup">
+    <p>На одном ПК с Windows включите обмен. Оставьте приложение открытым и введите его код на остальных устройствах.</p>
+    <div class="choices" id="syncRoles"><button id="syncHost">Этот ПК</button><button id="syncClient">Подключить</button></div>
+    <div id="syncOffer">
+      <label for="syncIP">Адрес этого ПК</label>
+      <select id="syncIP"></select>
+      <button class="primary wide" id="syncBegin">Начать обмен</button>
+    </div>
+    <form id="syncPair" autocomplete="off">
+      <label>Код синхронизации<input type="password" id="syncPaste" maxlength="80" placeholder="Вставьте код с ПК целиком" autocomplete="off" spellcheck="false" required></label>
+      <button class="primary wide" type="submit">Подключить</button>
+    </form>
+  </div>
+  <div id="syncActive" hidden>
+    <div id="syncShare">
+      <small>Код даёт доступ к изменению профилей. Передавайте его только своим устройствам.</small>
+      <button class="secondary wide" id="syncReveal">Показать код</button>
+      <code id="syncCode" hidden></code>
+      <button id="syncCopy" class="secondary wide" hidden>Скопировать код</button>
+    </div>
+    <section id="syncConflict" hidden>
+      <h3>Изменения с двух устройств</h3>
+      <p>Выберите версию для конфликтующих полей. Остальные изменения объединятся.</p>
+      <div id="syncDiff"></div>
+      <div class="choices"><button id="keepLocal">Оставить мои</button><button id="takeHost">Взять с ПК</button></div>
+    </section>
+    <button class="primary wide" id="syncRefresh">Синхронизировать</button>
+    <button class="secondary wide" id="syncStop">Отключить и забыть код</button>
+    <small>Профили на устройстве сохранятся.</small>
+  </div>
+  <small>Обмениваются только раскладки, подписи и фразы на всех языках. Код игры, звук и телеметрия остаются на устройстве.</small>
+  <small>Используйте доверенную домашнюю сеть. Порт TCP 2943 не нужно открывать в интернет.</small>
 </dialog>
 <dialog id="languages">
   <div class="hero"><svg viewBox="0 0 32 32" width="38" height="38"><path fill="currentColor" fill-rule="evenodd" d="M16 1L31 30 16 22 1 30ZM16 10L10 22 16 18 22 22Z"/></svg>Handsoff SC</div>

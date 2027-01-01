@@ -4,7 +4,7 @@
 
 本项目免费且独立开发，提供本地语音控制、按飞船型号切换的按钮布局和服务器遥测功能。项目未经 RSI 或 Cloud Imperium Games 认可或支持。
 
-[下载安卓版 APK](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.3.0/Handsoff-SC-0.3.0-Android.apk) · [下载 Windows 版 ZIP](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.3.0/Handsoff-SC-0.3.0-Windows-x64.zip) · [校验值](https://github.com/AlexYavorskiy/handsoff-sc/releases/tag/v0.3.0)
+[下载安卓版 APK](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-SC-0.7.0-Android.apk) · [下载 Windows 版 ZIP](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-SC-0.7.0-Windows-x64.zip) · [校验值](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/SHA256SUMS-0.7.0.txt) · [Crew 浏览器版](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-Crew-0.7.0.html) · [0.7.0 更新说明](https://github.com/AlexYavorskiy/handsoff-sc/releases/tag/v0.7.0)
 
 ![演示模式下的飞行面板](handsoff-zh.jpg)
 
@@ -38,7 +38,19 @@
 
 两台电脑通过网线或 Wi-Fi 连接同一可信路由器。在游戏电脑上启用 **External** 并运行 `ipconfig`，获取游戏电脑的局域网 IPv4 地址。游戏电脑无需额外软件。在笔记本电脑中选择**演示 → 局域网游戏电脑**，输入游戏电脑的 IPv4 地址和遥测连接码。连接使用明文，请勿将 2942 端口转发到互联网。结束后恢复 **Local Only**。若游戏与面板在同一台电脑，请选择**本机**。
 
-可以使用笔记本电脑的触摸屏、鼠标和默认麦克风。面板窗口处于活动状态时，**1–9** 对应按钮编号，**F1–F4** 切换分区，**M** 打开语音或停止录音。对话框中禁用快捷键。连续驾驶操作和瞄准仍由游戏电脑控制。
+可以使用笔记本电脑的触摸屏、鼠标和默认麦克风。面板窗口处于活动状态时，**1–9** 对应按钮编号，**F1–F5** 切换分区，**M** 打开语音或停止录音。对话框中禁用快捷键。连续驾驶操作和瞄准仍由游戏电脑控制。
+
+## 和朋友一起飞行
+
+打开 **船员 → 创建 → 互联网**，输入呼号、选择角色并创建房间。只把八位房间码发给朋友。其他人可选 **加入 → 互联网**，也可以下载 [Crew 单文件客户端](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-Crew-0.7.0.html)，用支持 WebRTC 的浏览器打开。每个房间最多容纳 16 台设备，含房主。房主需要保持应用或浏览器标签页开启。人员到齐后，锁定房间并发起准备检查。
+
+浏览器支持角色分配、准备检查和手动请求。使用语音需要完整应用，并在 15 秒内确认指令。船员请求由玩家执行，不会自动操作飞船。房间运行在房主的设备上。互联网模式通过 PeerJS 建立连接，WebRTC 可能使用中继，参与者也可能看到彼此的网络地址。网络限制可能导致连接失败。练习模式和局域网模式无需外部信令服务。请勿向互联网开放 2942–2944 端口，也不要分享游戏口令或配置配对码。
+
+## 同步配置、分屏与着陆
+
+在一台 Windows 电脑上打开 **同步配置 → 本机共享**，选择家庭网络地址，开始共享并显示配对码。仅在同一可信局域网内配对自己的设备。各机型的按键布局、名称和各语言的语音指令会同步。显示模式由每台设备单独保存。笔记本电脑可选 **仪表**，手机可选 **按键**。
+
+打开 **着陆**（F5），查看垂直速度和最近 15 秒的高度曲线。可在演示模式中试用 **模拟下降**。语音报高使用雷达测得的离地高度，可能与起落架距平台的距离不同。数据缺失或过期时，播报会停止。下降过程由驾驶员控制。
 
 ## 隐私和支持
 

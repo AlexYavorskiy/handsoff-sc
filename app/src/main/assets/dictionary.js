@@ -49,37 +49,39 @@ const speechTable=[
   ["bothHeads","salvage_focus_all_heads",["обе головки"],["both heads"],["beide köpfe"],["两个回收头"]],
   ["rightHead","salvage_focus_right",["правая головка"],["right head"],["rechter kopf"],["右侧回收头"]]
 ];
-const wakeName={ru:'Вектор',en:'Vector',de:'Vektor',zh:'向量'}[lang];
-const phrases=speechTable.map(([code,id,...names])=>[code,id,...names[['ru','en','de','zh'].indexOf(lang)]]);
+const wakeNames={ru:'Вектор',en:'Vector',de:'Vektor',zh:'向量'};
+const wakeName=wakeNames[lang];
+const commandsIn=language=>speechTable.map(([code,id,...names])=>[code,id,...names[['ru','en','de','zh'].indexOf(language)]]);
+const phrases=commandsIn(lang);
 function choicesFor(code){
   return phrases.filter(row=>code==='doors'?['open','close'].includes(row[0]):row[0]===code);
 }
 function aliases(entry){return entry?.spoken?.[lang] || [];}
-function normalizeSpeech(text){
+function normalizeSpeech(text,language=lang){
   const words=text.normalize('NFKC').toLowerCase().replaceAll('ё','е')
     .replace(/[.,!?…:;«»"“”'—–，。！？、：；-]/gu,' ').replace(/\s+/gu,' ').trim();
-  return lang==='zh'?words.replaceAll(' ',''):words;
+  return language==='zh'?words.replaceAll(' ',''):words;
 }
-function stripWake(text,required){
-  const phrase=normalizeSpeech(text), prefix=normalizeSpeech(wakeName)+(lang==='zh'?'':' ');
+function stripWake(text,required,language=lang){
+  const phrase=normalizeSpeech(text,language), prefix=normalizeSpeech(wakeNames[language],language)+(language==='zh'?'':' ');
   return phrase.startsWith(prefix)?phrase.slice(prefix.length).trim():required?'':phrase;
 }
-function customWords(book,key){
+function customWords(book,key,language=lang){
   const list=[];
   sections.forEach((section,k)=>layout(book,key,k).forEach((item,index)=>{
     const rows=choicesFor(item.code);
     rows.forEach((row,i)=>{
-      const s=aliases(item)[i];
+      const s=item.spoken?.[language]?.[i];
       if(typeof s==='string' && s.trim())list.push({s,row,section,index});
     });
   }));
   return list;
 }
-function conflict(book,key){
-  const seen=new Set(phrases.flatMap(r=>r.slice(2).map(normalizeSpeech)));
-  for(const entry of customWords(book,key)){
-    const phrase=stripWake(entry.s,false);
-    if(!phrase || phrase===normalizeSpeech(wakeName) || seen.has(phrase) ||
+function conflict(book,key,language=lang){
+  const seen=new Set(commandsIn(language).flatMap(r=>r.slice(2).map(s=>normalizeSpeech(s,language))));
+  for(const entry of customWords(book,key,language)){
+    const phrase=stripWake(entry.s,false,language);
+    if(!phrase || phrase===normalizeSpeech(wakeNames[language],language) || seen.has(phrase) ||
        !/^[\p{L}\p{M}\p{N} ]+$/u.test(phrase) || /(^| )(не|нет|don t|not|no|nicht|kein)( |$)|^(不要|别)/u.test(phrase))return entry;
     seen.add(phrase);
   }

@@ -5,6 +5,8 @@ function statusBadge(label,live=false){
   $('voiceBadge').textContent=label;
   $('voiceBadge').hidden=$('mute').hidden=!handsFree;
   button.setAttribute('aria-pressed',String(handsFree));
+  $('crewVoice').setAttribute('aria-pressed',String(handsFree));
+  $('crewVoice').textContent=handsFree?tr('Остановить')+' · '+label:tr('Голос');
   button.classList.toggle('listening',live);
   button.title=handsFree?label+' · '+tr('Остановить'):tr('Голосовые команды');
   button.setAttribute('aria-label',button.title);
@@ -13,6 +15,9 @@ function statusBadge(label,live=false){
 function promptVoice(short,full,live=false){
   statusBadge(short,live);
   $('voiceInfo').textContent=full;
+}
+function voiceBlocked(){
+  return crewVoiceOnly?!crew?.online:disabled()&&!crew?.online;
 }
 function suspended(){
   return ['settings','guard','editor','languages'].some(id=>$(id).open);
@@ -24,7 +29,7 @@ function pauseVoice(){
   statusBadge(tr('Пауза'));
 }
 function resumeVoice(){
-  if(handsFree&&!recording&&!suspended()&&!disabled())beginVoice();
+  if(handsFree&&!recording&&!suspended()&&!voiceBlocked())beginVoice();
 }
 let engine=null, asrReady=false, recording=null, serial=0, expireVoice, voiceLimit, nextListen;
 function unload(){
@@ -40,6 +45,7 @@ function finishCapture(){
 }
 function endVoice(close=false,release=false){
   handsFree=false;
+  if(close)crewVoiceOnly=false;
   finishCapture();
   statusBadge('');
   if(close && $('speaker').open)$('speaker').close();
@@ -55,6 +61,7 @@ function nextPhrase() {
   if(handsFree&&!suspended())nextListen=setTimeout(resumeVoice,120);
 }
 function recognize(text,continuous){
+  if(crewSpeech(text,continuous))return;
   const decoded=matchSpeech(text,continuous);
   if(!decoded){
     if(!continuous)$('voiceInfo').textContent=text?'«'+text+'» · '+tr('Нет такой команды'):tr('Не услышал команду. Попробуйте ещё раз.');
@@ -72,8 +79,8 @@ function recognize(text,continuous){
   requestControl(action,true);
 }
 function stillCurrent(ticket){
-  return recording?.ticket===ticket && (handsFree||$('speaker').open) && !suspended() && recording.ship===shipProfile() &&
-    recording.source===state && !disabled();
+  return recording?.ticket===ticket && (handsFree||$('speaker').open) && !suspended() && (crewVoiceOnly ||
+    recording.ship===shipProfile() && recording.source===state) && !voiceBlocked();
 }
 function watchdog(ms){
   clearTimeout(voiceLimit);
@@ -117,7 +124,7 @@ function microphone(ticket){
   native.listen(ticket,handsFree);
 }
 async function beginVoice(){
-  if(!native || recording || disabled() || suspended() || (!handsFree&&!$('speaker').open))return;
+  if(!native || recording || voiceBlocked() || suspended() || (!handsFree&&!$('speaker').open))return;
   clearTimeout(expireVoice);
   clearTimeout(nextListen);
   const ticket=++serial;
@@ -180,12 +187,18 @@ function initVoice(){
   $('lifecycle').hidden=$('wakeExample').hidden=!native;
   $('handsFree').hidden=$('record').hidden=!native;
   $('lifecycle').textContent=native?.desktop?tr('В режиме «Без рук» микрофон работает и при свёрнутом окне.'):tr('В режиме «Без рук» микрофон работает, пока приложение на экране.');
-  $('wakeExample').textContent= tr('Без рук')+' · '+wakeName+', '+choicesFor('lights')[0][2]+'. '+tr('Нажмите микрофон ещё раз, чтобы остановить.');
   for(const name of ['guard','editor','settings'])$(name).addEventListener?.('close',resumeVoice);
   $('talk').onclick=()=>{
     if(handsFree){endVoice(true);notify(tr('Микрофон отключён'));return;}
-    if(disabled()){notify(tr('Для голоса нужны кресло пилота и разрешение команд'));return;}
-    $('vocabulary').textContent=[...customWords(profiles,shipProfile()).map(o=>o.s),...phrases.map(row=>row[2])].join(' · ');
+    crewVoiceOnly=!!crew?.online&&($('crewDialog').open||!!disabled());
+    if(voiceBlocked()){notify(tr('Для голоса нужны кресло пилота и разрешение команд'));return;}
+    const commands=crewVoiceOnly?[]:[...customWords(profiles,shipProfile()).map(o=>o.s),...phrases.map(row=>row[2])];
+    if(crew?.online)commands.unshift(crewPhrases());
+    $('vocabulary').textContent=commands.join(' · ');
+    $('wakeExample').hidden=!native;
+    $('wakeExample').textContent=crewVoiceOnly?crewPhrase('ready')+' · '+crewPhrase('confirm')+' / '+crewPhrase('abort'):
+      tr('Без рук')+' · '+wakeName+', '+choicesFor('lights')[0][2]+'. '+tr('Нажмите микрофон ещё раз, чтобы остановить.');
+    $('utterance').placeholder=crewVoiceOnly?crewPhrase('check'):tr('Включи фары');
     $('speaker').showModal();
     $('voiceInfo').textContent=native?tr('Нажмите кнопку, затем говорите после надписи «Слушаю».'):
       tr('Введите фразу для проверки в демо.');
@@ -198,7 +211,7 @@ function initVoice(){
     }else beginVoice();
   };
   $('handsFree').onclick=()=>{
-    if(!native||disabled())return;
+    if(!native||voiceBlocked())return;
     endVoice();
     handsFree=true;
     $('speaker').close();
@@ -206,6 +219,6 @@ function initVoice(){
   };
   $('phraseTest').onsubmit=e=>{
     e.preventDefault();
-    if(!native&&state==='demo')recognize($('utterance').value,false);
+    if(!native&&(state==='demo'||crew?.online))recognize($('utterance').value,false);
   };
 }

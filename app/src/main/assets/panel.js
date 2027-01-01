@@ -1,6 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const glyphs = {
+  landing:'M12 2v12m-5-5 5 5 5-5 M3 15v5h18v-5',
   pilot:'M12 2 3 21l9-5 9 5Z M12 11v5',
   system:'M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10 M7 4h4v4H7z M13 10h4v4h-4z M7 16h4v4H7z',
   orbit:'M17 7a7 7 0 1 1-10 10A7 7 0 1 1 17 7ZM5 11Q-4 23 10 16T22 6Q21 5 18 6',
@@ -27,11 +28,11 @@ const glyphs = {
   right:'M4 12h16l-6-6m6 6-6 6'
 };
 const icon = name => '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="'+glyphs[name]+'"/></svg>';
-const pages=[['pilot',tr('Полёт')],['system',tr('Системы')],['orbit',tr('Квант')],['tools',tr('Работы')]];
+const pages=[['pilot',tr('Полёт')],['system',tr('Системы')],['orbit',tr('Квант')],['tools',tr('Работы')],['landing',tr('Посадка')]];
 const professions = [[tr('Сканер'),6,'scan'],[tr('Добыча'),7,'mining'],[tr('Сальваж'),11,'salvage']];
 const demoFrame = {
   ship:'Aegis Avenger Titan', shipKey:'demo:titan',debug:demoStats, mode:2, ready:true, op:2, landed:false, lights:false, gear:3, vtol:1,
-  shield:.86, hull:.98, h2:.73, qt:.58, faces:[.92,.8], speed:124, alt:1850, vsi:-12,
+  shield:.86, hull:.98, h2:.73, qt:.58, faces:[.92,.8], speed:124, alt:1850, radar:68, vsi:-12,
   heading:318, boost:.95, power:true, generators:true, engines:true, locks:2, doors:2,
   coupled:true, limit:true, gsafe:true, prox:true, drive:2, spool:0, cal:0
 };
@@ -157,7 +158,7 @@ let renderedKeys='',lastReadings='';
 function render() {
   profileChanged();
   drawStats();
-  if(disabled() && (handsFree || $('speaker').open))endVoice(true);
+  if(voiceBlocked() && (handsFree || $('speaker').open))endVoice(true);
   const link=$('link');
   link.dataset.state=state;
   link.querySelector('span').textContent=({demo:tr('Демо'),connecting:tr('Поиск'),offline:tr('Нет связи'),stale:tr('Пауза'),live:tr('Связь')})[state];
@@ -170,6 +171,7 @@ function render() {
   $('tools').hidden=page!==3;
   document.querySelectorAll('#tools button').forEach((el,i)=>el.setAttribute('aria-pressed',String(i===job)));
   instruments();
+  drawLanding(note);
   const items=keys();
   const html=items.map((k,i)=>'<button class="key '+k.kind+'" '+(canPress(k)?'':'disabled')+
     ' data-i="'+i+'" data-id="'+(k.id||'')+'">'+(k.icon?icon(k.icon):'')+'<strong>'+escapeText(k.title)+'</strong><small>'+k.sub+'</small></button>').join('');
@@ -218,6 +220,7 @@ function perform(index,id) {
   if(item?.id===id)requestControl(item);
 }
 $('buttons').onclick=e=>{
+  if(displayRole==='instruments')return;
   const button=e.target.closest('button');
   if(!button)return;
   const index=Number(button.dataset.i), item=keys()[index];
@@ -257,6 +260,7 @@ function select(i) {
     const active=professions.findIndex(p=>p[1]===data.op);
     if(active>=0)job=active;
   }
+  saveScreen();
   document.querySelector('main').scrollTop=0;
   render();
 }
@@ -269,7 +273,7 @@ pages.forEach(([glyph,label],i)=>{
 professions.forEach(([name],i)=>{
   let b=document.createElement('button');
   b.textContent=name;
-  b.onclick=()=>{job=i;render();};
+  b.onclick=()=>{job=i;saveScreen();render();};
   $('tools').append(b);
 });
 
@@ -318,7 +322,7 @@ $('demo').onclick=()=>{
   stop();
   $('settings').close();
   state='demo'; data={...demoFrame}; job=0; demoFocus=2;
-  select(0);
+  select(page);
 };
 $('pair').onsubmit=e=>{
   e.preventDefault();
@@ -330,11 +334,18 @@ $('pair').onsubmit=e=>{
   timer=setTimeout(()=>{stop(tr('Нет кадров от игры. Проверьте соединение и настройки.'));connectionSettings();},9000);
 };
 window.feed=(event,value)=>{
+  if(event==='crew'){crewEvent(value);return;}
+  if(event==='altitudeError'){voiceUnavailable();return;}
+  if(event==='ready'&&native?.desktop){syncSend({op:'load'});return;}
+  if(['syncLoad','syncFailed','sync'].includes(event)){syncEvent(event,value);return;}
   if(event==='result'||event==='error')value=tr(value);
   if(['micError','pcm','listening','retry'].includes(event)){audioMessage(event,value);return;}
   if(event==='mute'){endVoice(true,true);return;}
   if(event==='background'){
+    crewBackground();
+    suspendLanding();
     endVoice(true,true);
+    hideCode();
     if($('guard').open)$('guard').close();
     pending=null;
     $('phrase').value='';
@@ -366,7 +377,7 @@ setInterval(()=>{
 },250);
 window.back=()=>{
   if($('languages').open){if(savedLang)$('languages').close();return true;}
-  for(const name of ['guard','speaker','editor','diagnostics','settings']){
+  for(const name of ['crewPrompt','syncDialog','guard','speaker','crewDialog','editor','diagnostics','settings']){
     if($(name).open){$(name).close();return true;}
   }
   if(handsFree){endVoice(true);return true;}
@@ -376,4 +387,7 @@ window.back=()=>{
 initLanguage();
 initLayout();
 initVoice();
+initSync();
+initLanding();
+initCrew();
 render();

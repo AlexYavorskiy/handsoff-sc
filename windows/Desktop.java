@@ -6,11 +6,13 @@ import java.nio.charset.StandardCharsets;
 import javax.sound.sampled.*;
 import org.json.JSONArray;
 
-// Only inherited pipes. No local listener and no credentials on the command line.
+// Game credentials stay on inherited pipes. Optional profile sync has a separate listener.
 public final class Desktop {
     private static volatile int ticket;
     private static volatile long generation;
     private static GameLink link;
+    private static final CrewLink crew=new CrewLink(value->send("crew",value));
+    private static final ProfileHub hub=new ProfileHub(value->send("sync",value));
     private static final PrintWriter output=new PrintWriter(new OutputStreamWriter(System.out,StandardCharsets.UTF_8),true);
     private static synchronized void send(String event,String data){
         output.println(new JSONArray().put(event).put(data));
@@ -43,6 +45,8 @@ public final class Desktop {
     }
     private static void dispatch(JSONArray msg){
         switch(msg.getString(0)){
+            case "crew":crew.dispatch(msg.getString(1));break;
+            case "sync":hub.dispatch(new org.json.JSONObject(msg.getString(1)));break;
             case "connect":
                 close();
                 long session=generation;
@@ -69,10 +73,10 @@ public final class Desktop {
         try{
             send("ready","");
             for(String line;(line=in.readLine())!=null;){
-                if(line.length()>4096)continue;
+                if(line.length()>4000000)continue;
                 try{dispatch(new JSONArray(line));}
                 catch(RuntimeException e){send("error","Ошибка подключения");}
             }
-        }finally{ticket=0;close();}
+        }finally{ticket=0;crew.close();hub.close();close();}
     }
 }

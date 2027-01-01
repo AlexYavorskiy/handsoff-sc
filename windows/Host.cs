@@ -1,8 +1,10 @@
 using System;
 using System.IO;
+using System.Speech.Synthesis;
 using System.Text;
 using System.Drawing;
 using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
@@ -12,7 +14,7 @@ internal sealed class Host : Form {
     const string Home="https://handsoff.invalid/index.html";
     readonly string root=AppDomain.CurrentDomain.BaseDirectory;
     readonly WebView2 web=new WebView2();
-    readonly JavaScriptSerializer json=new JavaScriptSerializer();
+    readonly JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=4000000};
     Process helper;
     StreamWriter writer;
     bool closed;
@@ -37,7 +39,45 @@ internal sealed class Host : Form {
         Shown+=Initialize;
         FormClosed+=delegate { closed=true; Stop(); tray.Dispose(); };
     }
+    SpeechSynthesizer speaker;
+    void Silence(){
+        if(speaker==null)return;
+        var last=speaker;
+        speaker=null;
+        try{last.SpeakAsyncCancelAll();last.Dispose();}catch{}
+    }
+    void VoiceUnavailable(){
+        Silence();
+        if(!closed)web.CoreWebView2.PostWebMessageAsJson("[\"altitudeError\",\"\"]");
+    }
+    void Altitude(string language,int meters){
+        if(meters<0){Silence();return;}
+        if(meters>500||!("ru"==language||"en"==language||"de"==language||"zh"==language))return;
+        try{
+            if(speaker==null||speaker.Voice.Culture.TwoLetterISOLanguageName!=language){
+                Silence();
+                speaker=new SpeechSynthesizer();
+                foreach(var v in speaker.GetInstalledVoices()){
+                    if(!v.Enabled||v.VoiceInfo.Culture.TwoLetterISOLanguageName!=language)continue;
+                    speaker.SelectVoice(v.VoiceInfo.Name);
+                    speaker.Rate=2;
+                    speaker.SetOutputToDefaultAudioDevice();
+                    speaker.SpeakCompleted+=delegate(object sender,SpeakCompletedEventArgs evt){
+                        if(sender==speaker&&!evt.Cancelled&&evt.Error!=null)VoiceUnavailable();
+                    };
+                    return; // Warm up without reading out an old sample.
+                }
+                VoiceUnavailable();
+                return;
+            }
+            if(meters>0){
+                speaker.SpeakAsyncCancelAll();
+                speaker.SpeakAsync(meters.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+        }catch(Exception){VoiceUnavailable();}
+    }
     void Stop(){
+        Silence();
         tray.Visible=false;
         if(writer!=null){try{writer.Dispose();}catch{} writer=null;}
         if(helper!=null){
@@ -66,7 +106,7 @@ internal sealed class Host : Form {
         p.OutputDataReceived+=delegate(object sender, DataReceivedEventArgs evt){
             if(closed||p!=helper)return;
             string line=evt.Data;
-            if(line!=null && (!line.StartsWith("[\"")||line.Length>300000))return;
+            if(line!=null && (!line.StartsWith("[\"")||line.Length>4000000))return;
             long time=Stopwatch.GetTimestamp();
             try{BeginInvoke((Action)delegate{
                 if(closed||p!=helper)return;
@@ -79,11 +119,30 @@ internal sealed class Host : Form {
         writer=new StreamWriter(p.StandardInput.BaseStream,new UTF8Encoding(false)){AutoFlush=true};
         p.BeginOutputReadLine();
     }
+    void Pairing(string value){
+        try{
+            string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HandsoffSC");
+#if CHECK
+            folder=Path.Combine(root,"test-data");
+#endif
+            string path=Path.Combine(folder,"pairing.dat");
+            if(value==null){
+                string stored=File.Exists(path)?Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(path),null,DataProtectionScope.CurrentUser)):"";
+                web.CoreWebView2.PostWebMessageAsJson(json.Serialize(new string[]{"syncLoad",stored}));
+            }else if(value.Length==0){
+                File.Delete(path);
+            }else if(value.Length<512){
+                string temp=path+".new";
+                File.WriteAllBytes(temp,ProtectedData.Protect(Encoding.UTF8.GetBytes(value),null,DataProtectionScope.CurrentUser));
+                if(File.Exists(path))File.Replace(temp,path,null);else File.Move(temp,path);
+            }
+        }catch(Exception){web.CoreWebView2.PostWebMessageAsJson(json.Serialize(new string[]{"syncFailed",""}));}
+    }
     void Message(object sender,CoreWebView2WebMessageReceivedEventArgs e){
         if(e.Source!=Home||closed)return;
         try{
             string line=e.TryGetWebMessageAsString();
-            if(line.Length>4096||line.IndexOfAny(new char[]{'\r','\n'})>=0)return;
+            if(line.Length>4000000||line.IndexOfAny(new char[]{'\r','\n'})>=0)return;
             object[] a=json.Deserialize<object[]>(line);
             switch((string)a[0]){
 #if CHECK
@@ -94,7 +153,9 @@ internal sealed class Host : Form {
                     tray.Visible=(bool)a[1];
                     Text=tray.Visible?"Handsoff SC  •  "+a[2]:"Handsoff SC";
                     tray.Text=Text.Substring(0,Math.Min(63,Text.Length));return;
-                case "listen":case "cancel":case "connect":case "disconnect":case "press":
+                case "altitude":Altitude((string)a[1],(int)a[2]);return;
+                case "profilePrefs":Pairing((string)a[1]);return;
+                case "crew":case "sync":case "listen":case "cancel":case "connect":case "disconnect":case "press":
                     if(writer!=null)writer.WriteLine(line);return;
             }
         }catch(Exception){Fail("Handsoff SC · Local service unavailable.");}

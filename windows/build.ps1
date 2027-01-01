@@ -21,7 +21,7 @@ if(!$Staged){
 Copy-Item 'app/build/desktop-libs/*.jar' "$dist/lib" -Force
 $java=Get-ChildItem app/build/generated/source/proto/debug -Recurse -Filter *.java | ForEach-Object {$_.FullName}
 $shared='app/src/main/java/local/vektor'
-& "$env:JAVA_HOME/bin/javac.exe" -encoding UTF-8 -cp "$dist/lib/*" -d "$dist/classes" @java "$shared/GameLink.java" "$shared/Instruments.java" "$shared/VoiceClip.java" windows/Desktop.java
+& "$env:JAVA_HOME/bin/javac.exe" -encoding UTF-8 -cp "$dist/lib/*" -d "$dist/classes" @java "$shared/GameLink.java" "$shared/Instruments.java" "$shared/VoiceClip.java" "$shared/ProfileWire.java" "$shared/CrewLink.java" windows/ProfileHub.java windows/Desktop.java
 if($LASTEXITCODE){throw 'javac failed'}
 foreach($lib in 'Core','WinForms'){Copy-Item "$deps/wv/lib/net462/Microsoft.Web.WebView2.$lib.dll" "$dist" -Force}
 Copy-Item "$deps/wv/runtimes/win-x64/native/WebView2Loader.dll" "$dist" -Force
@@ -31,9 +31,12 @@ if(Test-Path 'notices'){ Copy-Item 'notices/*' "$dist/notices" -Recurse -Force }
 Copy-Item 'app/src/main/assets/*' "$dist/ui" -Recurse -Force
 Copy-Item 'windows/windows.js','windows/windows.css' "$dist/ui" -Force
 $html=Get-Content 'app/src/main/assets/index.html' -Raw
-$html=$html.Replace("default-src 'none';","default-src 'none'; connect-src 'self';").Replace(' file:','').Replace('<script defer src="language.js">','<script defer src="windows.js"></script><script defer src="language.js">')
+$html=$html.Replace("connect-src wss://0.peerjs.com;","connect-src 'self' wss://0.peerjs.com;").Replace(' file:','').Replace('<script defer src="language.js">','<script defer src="windows.js"></script><script defer src="language.js">')
 $html=$html.Replace('</head>','<link rel="stylesheet" href="windows.css"></head>')
-$options=@('/nologo','/target:winexe','/platform:x64','/optimize+','/codepage:65001',"/out:$dist/Handsoff SC.exe","/r:$dist/Microsoft.Web.WebView2.Core.dll","/r:$dist/Microsoft.Web.WebView2.WinForms.dll",'/r:System.Web.Extensions.dll')
+$options=@('/nologo','/target:winexe','/platform:x64','/optimize+','/codepage:65001',"/out:$dist/Handsoff SC.exe","/r:$dist/Microsoft.Web.WebView2.Core.dll","/r:$dist/Microsoft.Web.WebView2.WinForms.dll",'/r:System.Web.Extensions.dll','/r:System.Security.dll')
+$speech = Get-ChildItem "$env:WINDIR/Microsoft.NET/assembly/GAC_MSIL/System.Speech" -Filter System.Speech.dll -Recurse | Select-Object -First 1
+if(!$speech){ throw 'System.Speech (.NET Framework) required' }
+$options+="/r:$($speech.FullName)"
 if(Test-Path 'windows/mark.ico'){$options+="/win32icon:$root\windows\mark.ico"}
 if($Check){
     $options+='/define:CHECK'

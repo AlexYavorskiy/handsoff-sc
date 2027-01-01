@@ -2,20 +2,21 @@
 
 [Русский](docs/ru.md) · **English** · [Deutsch](docs/de.md) · [简体中文](docs/zh.md)
 
-An independent, free cockpit panel for **Star Citizen Alpha 5.0**. Put an Android phone next to your controls or use a microphone on the gaming PC. The Windows app runs on the gaming PC or on a second PC on the same trusted network. Both apps use CIG’s local game telemetry API and process speech on your device.
+An independent, free cockpit panel for **Star Citizen Alpha 5.0**. Put an Android phone next to your controls or use a microphone on the gaming PC. The Windows app runs on the gaming PC or on a second PC on the same trusted network. Host a Crew room on your own device and invite friends by code. Both apps use CIG’s local game telemetry API and process speech on your device.
 
 This community project is neither endorsed nor supported by RSI or Cloud Imperium Games.
 
 ![Flight panel with server FPS and flight controls, using simulated data](docs/handsoff-en.jpg)
 
-## Download v0.3.0
+## Download v0.7.0
 
 | Platform | Download | Requirements |
 | --- | --- | --- |
-| Android | [Signed APK](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.3.0/Handsoff-SC-0.3.0-Android.apk) | Android 9+ with current Android System WebView |
-| Windows | [Portable ZIP](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.3.0/Handsoff-SC-0.3.0-Windows-x64.zip) | Windows 10/11 x64, .NET Framework 4.8 and [WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) |
+| Android | [Signed APK](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-SC-0.7.0-Android.apk) | Android 9+ with current Android System WebView |
+| Windows | [Portable ZIP](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-SC-0.7.0-Windows-x64.zip) | Windows 10/11 x64, .NET Framework 4.8 and [WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) |
+| Crew for browsers | [Standalone HTML](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-Crew-0.7.0.html) | Save the file and open it in a current browser with WebRTC |
 
-[Release notes and SHA-256 checksums](https://github.com/AlexYavorskiy/handsoff-sc/releases/tag/v0.3.0) · [Privacy and support](PRIVACY.md) · [Build from source](BUILD.md)
+[SHA-256 checksums](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/SHA256SUMS-0.7.0.txt) · [Release notes](https://github.com/AlexYavorskiy/handsoff-sc/releases/tag/v0.7.0) · [Privacy and support](PRIVACY.md) · [Build from source](BUILD.md)
 
 **Before installing**, read [what stays on your device](PRIVACY.md). This is a preview release. Tested with synthetic speech, simulated instruments and a local test gRPC service. A physical phone, live microphone and live game session still need testing. Recognition may miss or mishear words, including negation. Keep the primary flight controls within reach and check the cockpit after each command.
 
@@ -39,8 +40,23 @@ This community project is neither endorsed nor supported by RSI or Cloud Imperiu
 1. Connect the gaming PC and the laptop to the same trusted router. Ethernet, Wi-Fi or a combination works. No app needs to run alongside the game on the first PC.
 2. On the gaming PC enable **Game Telemetry**, set **Local Services Access → External**, and run `ipconfig`. Take the IPv4 from the active adapter. The local CIG service is unencrypted. Keep it off public networks. Never forward port 2942 to the internet.
 3. On the laptop open Handsoff SC → **Demo → Gaming PC on LAN**. Enter the gaming PC's IPv4 and the telemetry passphrase. For input allow **Game Telemetry Actions** on the gaming PC and **Allow actions** on the laptop.
-4. Use the laptop's touch screen, mouse or default microphone. With the panel focused, use **1–9** in grid order, **F1–F4** for tabs and **M** to open voice control or stop listening. Key repeat and shortcuts inside dialogs are disabled. The shortcuts follow your layout. This is a button panel. Continuous steering and aiming stay on the gaming PC.
+4. Use the laptop's touch screen, mouse or default microphone. With the panel focused, use **1–9** in grid order, **F1–F5** for tabs and **M** to open voice control or stop listening. Key repeat and shortcuts inside dialogs are disabled. The shortcuts follow your layout. This is a button panel. Continuous steering and aiming stay on the gaming PC.
 5. If connection fails, check that the router allows communication between clients and TCP 2942 is reachable from the laptop on the private network. Avoid broad firewall exceptions. Disconnect and restore **Local Only** after use.
+
+## Fly with friends
+
+1. Open **Crew** beside the ship name. Choose **Host → Internet**, enter your call sign and role, then select **Create room**. The host keeps the app or browser tab open.
+2. Share only the eight-character room code with your crew. Friends choose **Join → Internet** or open the [standalone Crew file](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-Crew-0.7.0.html) in a WebRTC browser. They can host, join, choose roles and respond to tasks. Voice and ship instruments require the full app.
+3. When everyone arrives, select **Lock room** and start a **Ready check**. The host also responds. Rotating the code keeps current members connected. Remove unwanted members separately.
+4. In the full app, open **Crew → Voice** and enable hands-free. Try “Crew, ready check” as host, then “Crew, confirm”. Check the recipient and confirm within 15 seconds. Crew requests are messages for players and never operate the ship.
+
+Up to 16 devices can join a room, including the host. A room lives on its host device. Internet mode uses PeerJS signaling and WebRTC, which can relay traffic and expose network addresses to peers. Network restrictions may prevent a connection. Use practice or LAN for an offline session. Keep ports 2942–2944 private. Never send anyone your game passphrase or profile pairing key.
+
+## Set up a second display
+
+- **Sync profiles.** On one Windows PC open connection settings → **Profile sync → Host here**. Choose your home network address, start hosting, then reveal the pairing code. Use it on your own laptop or phone on the same trusted LAN. Sync shares layouts, button labels and phrases by language. Review conflicts before choosing which edits to keep.
+- **Split the panel.** Choose **Instruments** on the laptop, **Buttons** on the phone or **Both** on either device. Each device keeps its own display mode and callout settings. Use one hands-free microphone at a time to avoid duplicate commands.
+- **Try a landing.** Open **Landing** (F5 on Windows) and select **Test descent** in demo mode. The panel shows vertical speed, plots 15 seconds of radar altitude and offers spoken altitude callouts. Radar height measures distance above terrain. It does not indicate wheel clearance above a pad. Callouts stop when radar data is missing or stale. The pilot controls the descent.
 
 ## Make it yours
 
@@ -55,6 +71,6 @@ Select the pencil next to the ship name, then choose a section and a button. Ass
 
 ## Project
 
-Built with [Star Citizen SDK sc-5.0.5](https://github.com/cig-oss/starcitizen-sdk/releases/tag/sc-5.0.5), the [5.0.0 telemetry API](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/) and [Telegram TinyASR](https://huggingface.co/TelegramMessenger/TinyASR). See [third-party credits and terms](THIRD_PARTY.md) and [CIG’s licence](app/src/main/assets/cig/LICENSE). All features are free. The repository publishes the project source for inspection and building. No separate open-source licence has been granted for the original application code.
+Built with [Star Citizen SDK sc-5.0.5](https://github.com/cig-oss/starcitizen-sdk/releases/tag/sc-5.0.5), the [5.0.0 telemetry API](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/), [Telegram TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) and [PeerJS](https://peerjs.com/). See [third-party credits and terms](THIRD_PARTY.md) and [CIG’s licence](app/src/main/assets/cig/LICENSE). All features are free. The repository publishes the project source for inspection and building. No separate open-source licence has been granted for the original application code.
 
 Use [Issues](https://github.com/AlexYavorskiy/handsoff-sc/issues) for support and general privacy questions. Never post credentials or raw telemetry. Follow [SECURITY.md](SECURITY.md) for private vulnerability reports.

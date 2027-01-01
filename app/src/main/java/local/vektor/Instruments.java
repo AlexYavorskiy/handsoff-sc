@@ -101,7 +101,11 @@ final class Instruments {
         if (flight.hasInstruments()) {
             VehicleFlightInstruments i = flight.getInstruments();
             j.put("speed", i.getSpeed()).put("h2", i.getHydrogenFuel())
-             .put("vsi", i.getVerticalSpeedIndicator()).put("heading", i.getHeading());
+             .put("heading", i.getHeading());
+            if (Float.isFinite(i.getVerticalSpeedIndicator())) j.put("vsi", i.getVerticalSpeedIndicator());
+            // Non-optional proto3 float: a default zero is not proof of touchdown.
+            float radar = i.getRadarAltitude();
+            if (radar > 0 && Float.isFinite(radar)) j.put("radar", radar);
             if (i.hasAltitude()) j.put("alt", i.getAltitude());
             if (i.hasQuantumFuel()) j.put("qt", i.getQuantumFuel());
             if (i.hasBoost()) j.put("boost", i.getBoost().getReserves());
@@ -116,6 +120,7 @@ final class Instruments {
         }
         if (v.hasAnnunciators()) {
             VehicleAnnunciator a = v.getAnnunciators();
+            j.put("proximity", a.getProxValue());
             int[] codes = { a.getMislValue(), a.getProxValue(), a.getHitValue(), a.getPwrValue(),
                 a.getThrValue(), a.getCoolValue(), a.getShldValue(), a.getQdrvValue(),
                 a.getRadrValue(), a.getWpnValue() };

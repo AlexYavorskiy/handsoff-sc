@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 const java = fs.readFileSync('app/src/main/java/local/vektor/GameLink.java','utf8');
-const panel = ['language.js','dictionary.js','layouts.js','voice.js','panel.js'].map(f=>fs.readFileSync('app/src/main/assets/'+f,'utf8')).join('\n');
+const panel = ['language.js','dictionary.js','layouts.js','voice.js','merge.js','sync.js','landing.js','room.js','internet.js','crew.js','panel.js'].map(f=>fs.readFileSync('app/src/main/assets/'+f,'utf8')).join('\n');
 const whitelist = new Set([...java.matchAll(/"(v_[a-z0-9_]+)"/g)].map(m=>m[1]));
 
 function fixture(language="ru") {
@@ -15,7 +15,7 @@ function fixture(language="ru") {
   });
   const get = id=>elements[id]??=element();
   const context = vm.createContext({
-    navigator:{language},Option:class {},
+    TextEncoder,navigator:{language},Option:class {},crypto:require("node:crypto").webcrypto,clearInterval(){},
     document:{getElementById:get,createElement:element,querySelector:element,querySelectorAll:()=>[]},
     window:{Vektor:{listen(){},cancelVoice(){},connect(){},disconnect(){},press(id){presses.push(id);}}},
     performance:{now:()=>context.time},time:0,
@@ -31,7 +31,7 @@ test('all UI actions match the native catalog, in both toggle directions',()=>{
   const {run}=fixture();
   const identifiers=run(`(() => {
     const ids=[];
-    for (page=0;page<4;page++) for(job=0;job<3;job++) for(const op of [2,6,7,8,11]){
+    for (page=0;page<5;page++) for(job=0;job<3;job++) for(const op of [2,6,7,8,11]){
       for (const enabled of [true,false]) {
         data={...demoFrame,op,mode:enabled?1:2,doors:enabled?1:2,locks:enabled?1:2,
           gear:enabled?1:3,vtol:enabled?1:3,lights:enabled,coupled:enabled,limit:enabled,
@@ -227,3 +227,403 @@ for(const [language,phrase] of Object.entries({ru:'Вектор, включи ф
     assert.equal(run("matchSpeech(choicesFor('jump')[1][2]).abort"),true);
   });
 }
+
+function syncPeer(role,language='ru',initial='{}'){
+  const p=fixture(language);
+  p.run(`const sent=[];
+    let persisted='${initial}',savedBase='';
+    native.sync=value=>{sent.push(JSON.parse(value))};
+    native.desktop=true;
+    native.saveProfiles=x=>{persisted=x;return true};
+    native.readSyncBase=()=>savedBase;
+    native.saveSyncBase=x=>{savedBase=x;return true};
+    profiles=JSON.parse(persisted);
+    const config={ip:'192.168.10.8',role:'${role}',key:randomSyncId(),id:randomSyncId()};
+    configureSync(config);
+    if(pairing.role==='host')hosting=true;
+    const profileKey='demo:titan';
+    function edit(index,change){
+      const section=layout(profiles,profileKey,0);
+      change(section[index]);
+      profiles[profileKey]={0:section};
+      profilesEdited();
+    }`);
+  return p;
+}
+function exchangeProfiles(client,hub,choice=''){
+  client.run(choice?'pollProfiles("'+choice+'")':'pollProfiles()');
+  for(let i=0;i<5;i++){
+    const job=client.run('sent.splice(0).filter(x=>x.op==="call").at(-1)');
+    if(!job)return;
+    const body=hub.run('JSON.stringify(hostResponse(JSON.parse('+JSON.stringify(job.body)+')))');
+    client.event('sync',{kind:'reply',id:job.id,body});
+  }
+  throw Error('sync loop');
+}
+test('three devices merge offline labels and multilingual voice changes without changing the app language',()=>{
+  const hub=syncPeer('host'),pc=syncPeer('client','en'),phone=syncPeer('client','zh');
+  hub.run("edit(0,b=>b.label='Башня')");
+  exchangeProfiles(pc,hub);exchangeProfiles(phone,hub);
+  pc.run("edit(4,b=>b.spoken={en:['beam up','beam down']})");
+  phone.run("edit(4,b=>{b.label='灯';b.spoken={zh:['照亮大地'],ru:['да будет свет']}})");
+  exchangeProfiles(pc,hub);exchangeProfiles(phone,hub);exchangeProfiles(pc,hub);
+  for(const p of [hub,pc,phone]){
+    assert.equal(p.run("keys()[0].title"),'Башня');
+    assert.equal(p.run("keys()[4].title"),'灯');
+    assert.equal(p.run('profiles[profileKey][0][4].spoken.en[1]'),'beam down');
+    assert.equal(p.run("syncRace"),null);
+    assert.deepEqual(p.presses,[]);
+  }
+  assert.equal(pc.run("matchSpeech('vector beam up',true).id"),'v_lights_on');
+  assert.equal(phone.run("matchSpeech('向量照亮大地',true).id"),'v_lights_on');
+  assert.equal(hub.run("matchSpeech('вектор да будет свет',true).id"),'v_lights_on');
+});
+test('conflicting edits await a decision and preserve independent changes',()=>{
+  const hub=syncPeer('host'),phone=syncPeer('client');
+  exchangeProfiles(phone,hub);
+  hub.run("edit(0,b=>b.label='Терминал')");
+  phone.run("edit(0,b=>b.label='Ангар');edit(2,b=>b.label='Взлёт')");
+  exchangeProfiles(phone,hub);
+  assert.ok(phone.run('syncRace'));
+  assert.equal(hub.run('keys()[0].title'),'Терминал');
+  assert.equal(phone.run('keys()[0].title'),'Ангар');
+  exchangeProfiles(phone,hub,'remote');
+  assert.equal(phone.run('keys()[0].title'),'Терминал');
+  assert.equal(hub.run('keys()[2].title'),'Взлёт');
+  assert.equal(phone.run('syncRace'),null);
+});
+test('a concurrent write cannot overwrite another revision, and editor prevents remote commits',()=>{
+  const hub=syncPeer('host');
+  assert.equal(hub.run("const r=hostRev;edit(1,b=>b.label='Шасси');hostResponse({op:'put',rev:r,book:{}}).status"),'retry');
+  hub.get('editor').showModal();
+  assert.equal(hub.run("hostResponse({op:'put',rev:hostRev,book:profiles}).status"),'busy');
+});
+test('no secrets or unknown fields can enter sync data, and no unknown control is accepted',()=>{
+  const h=syncPeer('host');
+  h.run("edit(1,b=>{b.label='Шасси';b.unknown='secret'})");
+  assert.doesNotMatch(h.run("JSON.stringify(hostResponse({op:'get'}))"),/secret|passphrase|playerName|shard|token/);
+  assert.throws(()=>h.run("const fake=JSON.parse(JSON.stringify(profiles));fake[profileKey][0][0].code='v_self_destruct';canonicalProfiles(fake)"));
+  assert.throws(()=>h.run(`canonicalProfiles(JSON.parse('{"__proto__":{}}'))`));
+  assert.throws(()=>h.run("const bad=JSON.parse(JSON.stringify(profiles));bad[profileKey][0][0].spoken={de:['licht an']};canonicalProfiles(bad)"));
+  assert.equal(h.run("parseCode('8.8.8.8/'+config.key)"),null);
+  assert.equal(h.run("parseCode(profileCode(config)).key===config.key"),true);
+});
+test('saved baseline survives reopening and recognises an intentional reset',()=>{
+  const hub=syncPeer('host'),c=syncPeer('client');
+  hub.run("edit(1,b=>b.label='Опоры')");
+  exchangeProfiles(c,hub);
+  c.run("resetSync();profiles=JSON.parse(persisted);configureSync(config);edit(1,b=>b.label='')");
+  exchangeProfiles(c,hub);
+  assert.equal(hub.run('profiles[profileKey][0][1].label'),'');
+  assert.equal(c.run('syncRace'),null);
+});
+
+function approach(language="ru"){
+  const p=fixture(language);
+  p.run("const outputs=[]; native.altitude=(lang,m)=>outputs.push(m); select(4);state='connecting'");
+  const step=(ms,radar,vsi=-2,extra={})=>{
+    p.run("time+="+ms);
+    p.event('frame',{...p.frame,radar,vsi,...extra});
+  };
+  return {...p,step,heard:()=>Array.from(p.run('outputs.filter(m=>m>0)'))};
+}
+test('landing uses the radar, never sea level or a default zero, and alerts are independent of proximity assist',()=>{
+  const {step,get,run,heard}=approach();
+  for(const height of [0,null,-1,undefined]){
+    step(100,height);
+    assert.equal(get('agl').textContent,'—');
+    assert.notEqual(get('leg').textContent,'На поверхности');
+  }
+  step(100,.03,-.4,{proximity:5,prox:false});
+  assert.equal(get('agl').textContent,'<0,1');
+  assert.equal(get('leg').textContent,'Препятствие');
+  step(100,1,-1,{landed:true});
+  assert.equal(get('leg').textContent,'На поверхности');
+  assert.equal(get('agl').textContent,'—');
+  assert.equal(run('callouts'),false);
+  assert.deepEqual(heard(),[]);
+});
+test('descent gates require consecutive samples, no repeated calls at hover, re-arm after a climb',()=>{
+  const {step,get,heard,presses}=approach();
+  get('announce').onclick();
+  step(200,10.4);
+  step(200,10);
+  step(200,9.7);
+  step(600,10.4,1);
+  step(150,10.2);
+  step(200,9.8);
+  assert.deepEqual(heard(),[10]);
+  step(900,12.4,3);
+  step(600,10.6,-3);
+  step(300,9.8,-3);
+  assert.deepEqual(heard(),[10,10]);
+  assert.deepEqual(presses,[]);
+});
+test('loss, seat change, game menu, ship switch, landing and jumps never replay old altitude',()=>{
+  const {step,get,heard,advance,run}=approach();
+  get('announce').onclick();
+  step(100,51);
+  advance();
+  assert.equal(get('agl').textContent,'—');
+  assert.equal(run('outputs.at(-1)'),-1);
+  step(100,49);
+  step(100,31,-1,{note:'Открыто меню игры'});
+  step(100,29);
+  step(100,21);
+  step(100,19,-2,{shipKey:'other'});
+  step(100,11);
+  step(100,9,-2,{landed:true});
+  step(100,8);
+  step(100,0);
+  step(100,4);
+  step(200,3.8,1);
+  step(500,2.9,1);
+  step(100,101,-1);
+  step(100,1,-1);
+  assert.deepEqual(heard(),[]);
+  run("select(1)");
+  step(100,2.1);step(200,1.9);
+  assert.deepEqual(heard(),[]);
+});
+test('rapid descent gives only the lowest current gate and skips stale callouts',()=>{
+  const {get,heard,step,run}=approach();
+  get('announce').onclick();
+  step(200,5.4,-12);step(200,2.95,-12);
+  step(100,1.95,-10);step(100,.97,-10);
+  assert.deepEqual(heard(),[3]);
+  get('announce').onclick();
+  assert.equal(run('outputs.at(-1)'),-1);
+  step(800,13,16);step(400,10.5,-6);step(200,9.8,-4);
+  assert.deepEqual(heard(),[3]);
+});
+test('simulated approach has bounded history, no game inputs, one call per crossing and stops at touchdown',()=>{
+  const {get,run,presses}=fixture();
+  run("const heights=[];native.altitude=(l,h)=>{if(h>0)heights.push(h)};select(4)");
+  get('announce').onclick();get('trial').onclick();
+  run('for(time=100;time<30000;time+=100)render()');
+  assert.deepEqual(Array.from(run('heights')),[100,50,30,20,10,5,3,2,1]);
+  assert.equal(run('track.history.length'),151);
+  run('render()');
+  assert.equal(get('leg').textContent,'На поверхности');
+  assert.equal(run('voiceActive'),false);
+  assert.deepEqual(presses,[]);
+});
+test('screen preferences survive reopening without leaking to another device during profile sync',()=>{
+  const laptop=syncPeer('host'),phone=syncPeer('client');
+  for(const p of [laptop,phone])p.run("let screenJson='';native.saveDisplay=x=>{screenJson=x;return true};native.readDisplay=()=>screenJson");
+  laptop.get('instrumentsOnly').onclick();
+  laptop.run("native.altitude=()=>{};select(4);edit(1,b=>b.label='Опоры')");
+  laptop.get('announce').onclick();
+  phone.get('buttonsOnly').onclick();
+  exchangeProfiles(phone,laptop);
+  assert.equal(phone.run("keys()[1].title"),'Опоры');
+  assert.equal(laptop.run("keys()[1].title"),'Опоры');
+  for(const p of [laptop,phone])p.run("page=2;displayRole='combined';callouts=false;initLanding();render()");
+  assert.equal(laptop.run("displayRole+' '+page+' '+callouts"),'instruments 4 true');
+  assert.equal(phone.run("displayRole+' '+page+' '+callouts"),'buttons 0 false');
+  assert.ok(laptop.get('actions').hidden);
+  assert.ok(phone.get('instruments').hidden);
+  assert.doesNotMatch(laptop.run("JSON.stringify(hostResponse({op:'get'}))"),/callouts|instruments|screenJson/);
+});
+test('no local voice disables announcements and preserves telemetry on all four languages',()=>{
+  for(const language of ['ru','en','de','zh']){
+    const {step,get,run,event}=approach(language);
+    get('announce').onclick();step(100,21);
+    event('altitudeError','');
+    assert.equal(run('callouts'),false);
+    assert.equal(get('agl').textContent,'21');
+    assert.ok(get('toast').textContent.length>10);
+    if(language!=='ru')assert.doesNotMatch(get('toast').textContent,/[а-яА-Я]/);
+  }
+});
+
+function squad(){
+  const p=fixture();
+  p.run(`
+    const leader='A'.repeat(32),eng='B'.repeat(32),med='C'.repeat(32);
+    const group=createCrew('Вега','pilot',leader);
+    let seq=0;
+    const cmd=(secret,op,q={})=>group.handle({secret,op,seq:++seq,...q});
+    cmd(eng,'join',{name:'Ира',role:'engineer'});
+    cmd(med,'join',{name:'Echo',role:'medic'});
+  `);
+  return p.run;
+}
+test('leader controls assignments, lock, checks and removal, names are unique',()=>{
+  const r=squad();
+  assert.equal(r("cmd('D'.repeat(32),'join',{name:'echo',role:'crew'}).error"),'taken');
+  assert.equal(r("cmd('D'.repeat(32),'join',{name:'<svg>',role:'crew'}).error"),'identity');
+  assert.equal(r("cmd(eng,'role',{to:3,role:'pilot'}).error"),'denied');
+  assert.equal(r("cmd(med,'check',{round:0}).error"),'denied');
+  assert.equal(r("cmd(med,'remove',{to:1}).error"),'denied');
+  assert.equal(r("cmd(leader,'role',{to:3,role:'scout'}).board.people[2].role"),'scout');
+  assert.equal(r("cmd(eng,'role',{to:2,role:'crew'}).board.people[1].role"),'crew');
+  assert.ok(r("cmd(leader,'lock',{locked:true}).board.locked"));
+  assert.equal(r("cmd(leader,'remove',{to:3}).board.people.length"),2);
+  assert.equal(r("cmd(med,'poll').error"),'gone');
+  assert.equal(r("cmd(med,'join',{name:'Echo',role:'medic'}).error"),'locked');
+});
+test('new round, role reassignment and disconnect invalidate readiness',()=>{
+  const r=squad();
+  assert.equal(r("cmd(leader,'check',{round:0}).board.round"),1);
+  assert.equal(r("cmd(eng,'ready',{round:1,state:'ready',role:'engineer'}).board.people[1].ready"),'ready');
+  assert.equal(r("cmd(leader,'role',{to:2,role:'gunner'}).board.people[1].ready"),'pending');
+  assert.equal(r("cmd(eng,'ready',{round:1,state:'ready',role:'engineer'}).error"),'expired');
+  r("cmd(leader,'check',{round:1})");
+  assert.equal(r("cmd(eng,'ready',{round:1,state:'ready',role:'gunner'}).error"),'expired');
+  r("cmd(eng,'ready',{round:2,state:'ready',role:'gunner'});time+=10001");
+  assert.equal(r("cmd(leader,'poll').board.people[1].online"),false);
+  assert.equal(r("cmd(eng,'poll').board.people[1].ready"),'pending');
+  assert.equal(r("time+=90001;cmd(leader,'poll').board.people.length"),1);
+});
+test('direct task, per-member receipt, completion, idempotency, cancellation and scoped fields',()=>{
+  const r=squad();
+  const task=r("cmd(leader,'order',{action:'cover',to:2,seq:8,game:'private'}).board.orders[0]");
+  assert.equal(task.author,1);
+  assert.equal(r("cmd(leader,'order',{action:'cover',to:2,seq:8}).board.orders.length"),1);
+  assert.equal(r("cmd(med,'poll').board.orders.length"),0);
+  assert.equal(r("cmd(med,'reply',{order:1,state:'accepted'}).error"),'expired');
+  assert.equal(r("cmd(eng,'reply',{order:1,state:'done'}).error"),'expired');
+  assert.equal(r("cmd(eng,'reply',{order:1,state:'accepted'}).board.orders[0].replies[0].state"),'accepted');
+  assert.equal(r("cmd(eng,'reply',{order:1,state:'done'}).board.orders[0].replies[0].state"),'done');
+  assert.doesNotMatch(r("JSON.stringify(cmd(leader,'poll'))"),/secret|game|private|AAAAAA|BBBBBB|CCCCCC/);
+  assert.equal(r("cmd(leader,'cancel',{order:1}).board.orders.length"),0);
+  assert.equal(r("cmd(eng,'order',{action:'v_lights_on',to:0}).error"),'denied');
+  assert.equal(r("cmd(eng,'order',{action:'ramp',to:0}).board.orders[0].replies.length"),2);
+  assert.equal(r("cmd(med,'reply',{order:2,state:'declined'}).board.orders[0].replies[0].state"),'declined');
+});
+test('crew invitations cannot be interchanged with personal pairing codes; no public IPs',()=>{
+  const {run}=fixture();
+  run("const invitation='CREW1/100.100.1.5/'+'A'.repeat(32)");
+  assert.equal(run("crewParse(invitation).ip"),'100.100.1.5');
+  assert.equal(run("parseCode(invitation)"),null);
+  assert.equal(run("crewParse('192.168.0.5/'+'A'.repeat(32))"),null);
+  for(const ip of ['100.128.1.5','8.8.8.8','192.168.2.999','127.0.0.1','host.invalid'])
+    assert.equal(run("crewParse(invitation.replace('100.100.1.5','"+ip+"'))"),null);
+});
+test('local training needs no game and only a second positive confirmation sends a voice request',()=>{
+  const {run,get,presses}=fixture();
+  run("state='offline';crewStart('Vega','pilot','demo');handsFree=true");
+  run("recognize('Экипаж, проверка готовности.',true)");
+  assert.ok(get('crewPrompt').open);
+  assert.equal(run("crewBoard.round"),0);
+  run("recognize('Экипаж, отмена.',true)");
+  assert.equal(run("crewBoard.round"),0);
+  run("recognize('Экипаж, проверка готовности.',true);recognize('Экипаж подтверждаю.',true)");
+  assert.equal(run("crewBoard.round"),1);
+  run("recognize('Экипаж, я готов.',true);recognize('Экипаж, подтверждаю',true)");
+  assert.equal(run("crewMe().ready"),'ready');
+  run("recognize('Экипаж, инженер, проверь рампу',true)");
+  assert.equal(run('crewPending.q.to'),2);
+  run('time+=15001;crewConfirm()');
+  assert.equal(run('crewBoard.orders.length'),1);
+  run("recognize('Экипаж, Nova, проверь рампу.',true);crewConfirm()");
+  assert.equal(run('crewBoard.orders[0].replies[0].id'),2);
+  run("recognize('Экипаж принял.',true);crewConfirm();recognize('Экипаж выполнена.',true);crewConfirm()");
+  assert.equal(run("crewBoard.orders[1].replies[0].state"),'done');
+  assert.deepEqual(presses,[]);
+});
+test('crew-only microphone is available outside pilot seat and cannot execute controls',()=>{
+  const {run,get,presses}=fixture();
+  run("crewStart('Pilot','pilot','demo');state='offline';$('crewDialog').showModal()");
+  get('crewVoice').onclick();
+  assert.equal(run("crewVoiceOnly&&!voiceBlocked()"),true);
+  run("state='live';catalog=new Set(['v_lights_on']);recognize('Вектор, включи фары',true)");
+  assert.deepEqual(presses,[]);
+  run("crewCheck();handsFree=true;recognize('Экипаж, готов',true);crewSubmit({op:'check',round:1})");
+  assert.equal(run('crewPending'),null);
+  assert.equal(run("crewMe().ready"),'pending');
+});
+test('ambiguous roles or multiple open tasks require a manual choice',()=>{
+  const {run}=fixture();
+  run("crewStart('Pilot','pilot','demo');handsFree=true;crewSubmit({op:'role',to:3,role:'engineer'})");
+  run("recognize('Экипаж, инженер, проверь рампу',true)");
+  assert.equal(run('crewPending'),null);
+  run("crew.host.handle({op:'order',secret:crew.training[1].secret,seq:200,to:1,action:'assist'});crewHostView();recognize('Экипаж, принял',true)");
+  assert.equal(run('crewBoard.orders.length'),2);
+  assert.equal(run('crewPending'),null);
+});
+for(const language of ['ru','en','de','zh']){
+  test('crew confirmations and aborts in '+language,()=>{
+    const {run}=fixture(language);
+    run("crewStart('Vega','pilot','demo');handsFree=true;recognize(crewPhrase('check'),true);recognize(crewPhrase('confirm'),true)");
+    assert.equal(run('crewBoard.round'),1);
+    run("recognize(crewPhrase('ramp'),true);recognize(crewPhrase('abort'),true)");
+    assert.equal(run('crewBoard.orders.length'),1);
+    run("recognize(crewPhrase('wait'),true);recognize(crewPhrase('confirm'),true)");
+    assert.equal(run("crewMe().ready"),'wait');
+  });
+}
+
+test('short invitation codes are case insensitive and distinct from LAN and profile codes',async()=>{
+  const {run}=fixture();
+  assert.equal(run("readRoomCode('k7pm-4d xr')"),'K7PM4DXR');
+  assert.equal(run("readRoomCode('K7PMO0IR')"),'');
+  assert.equal(run("readRoomCode('https://host.example/K7PM4DXR')"),'');
+  assert.equal(run("readRoomCode('CREW1/192.168.1.1/'+'A'.repeat(32))"),'');
+  assert.equal(run("crewParse('K7PM-4DXR')"),null);
+  assert.equal(run("parseCode('K7PM-4DXR')"),null);
+  assert.equal(run("Array.from({length:60},newRoomCode).every(code=>readRoomCode(displayRoomCode(code))===code&&code.length===8)"),true);
+  const a=await run("roomAddress('K7PM4DXR')");
+  assert.equal(a,await run("roomAddress(readRoomCode('k7pm-4dxr'))"));
+  assert.match(a,/^hsc1-[a-f0-9]{64}$/);
+});
+function mockChannel(){
+  const p=fixture();
+  p.run(`
+    const secret='C'.repeat(32), owner='B'.repeat(32), authority=createCrew('Pilot','pilot',owner);
+    const relay=new CrewInternet(true,{request:q=>authority.handle(q)});
+    relay.current={};relay.code='K7PM4DXR';
+    function mock(){
+      const callbacks={};
+      const sock={serialization:'raw',out:[],on(k,f){callbacks[k]=f},
+        send(body){this.out.push(JSON.parse(body))},
+        post(q,code='K7PM4DXR'){callbacks.data(JSON.stringify({id:1,code,q}))},
+        close(){this.closed=true;callbacks.close?.();}};
+      relay.accept(sock,relay.current);
+      return sock;
+    }
+    const join={op:'join',name:'Scout',role:'scout',secret};
+  `);
+  return p;
+}
+test('only the correct code and an authorized first message reach the room',()=>{
+  const {run,presses}=mockChannel();
+  run("const a=mock(), b=mock();a.post(join,'AAAA7777');b.post({op:'order',action:'cover',to:0,secret})");
+  assert.ok(run("a.closed&&b.closed&&!a.out.length&&!b.out.length"));
+  assert.equal(run("authority.handle({op:'poll',secret:owner}).board.people.length"),1);
+  assert.deepEqual(presses,[]);
+});
+test('WebRTC channel stays bound to its first member and never forwards arbitrary commands to the game',()=>{
+  const {run,presses}=mockChannel();
+  run("const a=mock();a.post(join);a.post({op:'press',id:'v_lights_on',seq:1,secret});");
+  assert.equal(run("a.out[0].result.board.me"),2);
+  assert.equal(run("a.out[1].result.error"),'denied');
+  run("a.post({op:'check',seq:1,secret:owner,round:0})");
+  assert.equal(run("a.closed"),true);
+  assert.equal(run("authority.handle({op:'poll',secret:owner}).board.round"),0);
+  assert.doesNotMatch(run("JSON.stringify(a.out)"),/secret|v_lights|BBBBBBBB|CCCCCCCC|crewKey|profiles/);
+  assert.deepEqual(presses,[]);
+});
+test('rotation keeps connected members and refuses guests carrying an old code',()=>{
+  const {run}=mockChannel();
+  run("const a=mock();a.post(join);relay.current={};relay.code='BH2D5MPC';a.post({op:'poll',secret});const old=mock();old.post(join)");
+  assert.equal(run('a.out[1].result.board.me'),2);
+  assert.equal(run('a.out[1].resume'),'BH2D5MPC');
+  assert.equal(run('old.closed'),true);
+});
+test('network selection is explicit and local room creation does not contact the signaling service',()=>{
+  const {run,get}=fixture();
+  run("let calls=0;native.crew=msg=>{calls++};window.Peer=class {constructor(){throw Error('unexpected network')}};window.RTCPeerConnection=class{};preferInternet=true;crewChoose('join')");
+  assert.equal(get('crewCode').type,'text');
+  run("crewStart('Player','pilot','join',{internet:true,code:'bad'})");
+  assert.equal(run("crew"),null);
+  assert.equal(run("calls"),0);
+  get('crewLan').onclick();
+  assert.equal(get('crewCode').type,'password');
+  get('crewCreate').onclick();
+  assert.equal(run("calls"),1);
+  run("crewStart('Player','pilot','create',{ip:'10.0.1.2',key:'A'.repeat(32)})");
+  assert.equal(run("!!crew.net"),false);
+  assert.equal(run("calls"),2);
+});

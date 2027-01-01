@@ -22,12 +22,22 @@ public final class PanelActivity extends Activity {
     private WebView panel;
     private GameLink link;
     private int generation;
-    private boolean visible;
+    private volatile boolean visible;
+    private volatile boolean stopped;
+    private final java.util.concurrent.ExecutorService profileIO=java.util.concurrent.Executors.newSingleThreadExecutor();
     private SpeechInput microphone;
+    private AltitudeVoice altitude;
+    private CrewLink crew;
 
     @Override @SuppressLint("SetJavaScriptEnabled")
     protected void onCreate(Bundle bundle) {
         super.onCreate(bundle);
+        crew = new CrewLink(value -> runOnUiThread(() -> {
+            if (!stopped) send("crew",value);
+        }));
+        altitude = new AltitudeVoice(this, () -> {
+            if (visible && !stopped) send("altitudeError", "");
+        });
         microphone = new SpeechInput(this, this::send);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON |
                              WindowManager.LayoutParams.FLAG_SECURE);
@@ -37,9 +47,17 @@ public final class PanelActivity extends Activity {
         WebSettings settings = panel.getSettings();
         settings.setAllowContentAccess(false);
         settings.setAllowFileAccess(false);
-        settings.setBlockNetworkLoads(true);
+        // Crew needs outbound WebSocket signaling. The asset CSP limits it to PeerServer.
+        // Leave Android file and content access disabled. Never load a remote document.
         settings.setJavaScriptEnabled(true);
         panel.setWebViewClient(new WebViewClient() {
+            @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView w, WebResourceRequest r) {
+                String scheme=r.getUrl().getScheme();
+                if ("https".equals(scheme) || "http".equals(scheme)) {
+                    return new android.webkit.WebResourceResponse("text/plain","utf-8",null);
+                }
+                return null;
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest r) { return true; }
         });
         panel.addJavascriptInterface(new Controls(), "Vektor");
@@ -92,12 +110,57 @@ public final class PanelActivity extends Activity {
                 if (visible && link != null && id != null) link.press(id, ship);
             });
         }
+        @JavascriptInterface public String readDisplay() {
+            return getSharedPreferences("layout",MODE_PRIVATE).getString("display", "{}");
+        }
+        @JavascriptInterface public boolean saveDisplay(String json) {
+            return json != null && json.length() < 256 &&
+                getSharedPreferences("layout",MODE_PRIVATE).edit().putString("display",json).commit();
+        }
+        @JavascriptInterface public void altitude(String lang, int meters) {
+            long created = SystemClock.elapsedRealtime();
+            runOnUiThread(() -> {
+                if (visible && !stopped && (meters <= 0 || SystemClock.elapsedRealtime()-created < 450))
+                    altitude.update(lang, meters);
+            });
+        }
         @JavascriptInterface public String readProfiles() {
             return getSharedPreferences("layout",MODE_PRIVATE).getString("profiles", "{}");
         }
         @JavascriptInterface public boolean saveProfiles(String json) {
             return json != null && json.length() < 524288
                 && getSharedPreferences("layout",MODE_PRIVATE).edit().putString("profiles", json).commit();
+        }
+        @JavascriptInterface public String readSyncBase() {
+            return getSharedPreferences("sync",MODE_PRIVATE).getString("base","");
+        }
+        @JavascriptInterface public boolean saveSyncBase(String json) {
+            return json!=null && json.length()<530000 &&
+                getSharedPreferences("sync",MODE_PRIVATE).edit().putString("base",json).commit();
+        }
+        @JavascriptInterface public void crew(String message) {
+            if(!stopped && message!=null && message.length()<=65536) crew.dispatch(message);
+        }
+        @JavascriptInterface public void sync(String encoded) {
+            if(stopped||encoded==null||encoded.length()>3000000)return;
+            profileIO.execute(()->{
+                try{
+                    JSONObject job=new JSONObject(encoded);
+                    String op=job.getString("op");
+                    if("call".equals(op)){
+                        if(!visible)return;
+                        String value=ProfileWire.call(job);
+                        runOnUiThread(()->{if(!stopped)send("sync",value);});
+                    }else if("load".equals(op)){
+                        String value=new PairingStore(PanelActivity.this).read();
+                        runOnUiThread(()->{if(!stopped)send("syncLoad",value);});
+                    }else if("save".equals(op)){
+                        if(!new PairingStore(PanelActivity.this).save(job.getString("value")))throw new IOException();
+                    }
+                }catch(Exception e){
+                    runOnUiThread(()->{if(!stopped)send("syncFailed","");});
+                }
+            });
         }
         @JavascriptInterface public String language() {
             return getSharedPreferences("layout",MODE_PRIVATE).getString("language","");
@@ -156,6 +219,7 @@ public final class PanelActivity extends Activity {
     }
     @Override protected void onStop() {
         visible = false;
+        altitude.close();
         microphone.cancel();
         stopLink();
         send("background", "");
@@ -167,6 +231,10 @@ public final class PanelActivity extends Activity {
         });
     }
     @Override protected void onDestroy() {
+        stopped=true;
+        crew.close();
+        profileIO.shutdown();
+        altitude.close();
         microphone.destroy();
         stopLink();
         panel.removeJavascriptInterface("Vektor");
