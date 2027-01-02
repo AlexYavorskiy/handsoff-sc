@@ -2,21 +2,21 @@
 
 [Русский](docs/ru.md) · **English** · [Deutsch](docs/de.md) · [简体中文](docs/zh.md)
 
-An independent, free cockpit panel for **Star Citizen Alpha 5.0**. Put an Android phone next to your controls or use a microphone on the gaming PC. The Windows app runs on the gaming PC or on a second PC on the same trusted network. Host a Crew room on your own device and invite friends by code. Both apps use CIG’s local game telemetry API and process speech on your device.
+An independent, free cockpit panel for **Star Citizen Alpha 5.0**. Put an Android phone next to your controls or use a microphone on the gaming PC. The Windows app runs on the gaming PC or on a second PC on the same trusted network. Host a temporary Crew room on your device or join a persistent room with shared maps and rescue calls. Both apps use CIG’s local game telemetry API and process speech on your device.
 
 This community project is neither endorsed nor supported by RSI or Cloud Imperium Games.
 
 ![Flight panel with server FPS and flight controls, using simulated data](docs/handsoff-en.jpg)
 
-## Download v0.7.0
+## Download v0.14.0
 
 | Platform | Download | Requirements |
 | --- | --- | --- |
-| Android | [Signed APK](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-SC-0.7.0-Android.apk) | Android 9+ with current Android System WebView |
-| Windows | [Portable ZIP](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-SC-0.7.0-Windows-x64.zip) | Windows 10/11 x64, .NET Framework 4.8 and [WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) |
-| Crew for browsers | [Standalone HTML](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-Crew-0.7.0.html) | Save the file and open it in a current browser with WebRTC |
+| Android | [Signed APK](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.14.0/Handsoff-SC-0.14.0-Android.apk) | Android 9+ with current Android System WebView |
+| Windows | [Portable ZIP](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.14.0/Handsoff-SC-0.14.0-Windows-x64.zip) | Windows 10/11 x64, .NET Framework 4.8 and [WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) |
+| Crew for browsers | [Standalone HTML](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.14.0/Handsoff-Crew-0.14.0.html) | Save the file and open it in a current browser with WebRTC |
 
-[SHA-256 checksums](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/SHA256SUMS-0.7.0.txt) · [Release notes](https://github.com/AlexYavorskiy/handsoff-sc/releases/tag/v0.7.0) · [Privacy and support](PRIVACY.md) · [Build from source](BUILD.md)
+[SHA-256 checksums](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.14.0/SHA256SUMS-0.14.0.txt) · [Release notes](https://github.com/AlexYavorskiy/handsoff-sc/releases/tag/v0.14.0) · [Privacy and support](PRIVACY.md) · [Build from source](BUILD.md)
 
 **Before installing**, read [what stays on your device](PRIVACY.md). This is a preview release. Tested with synthetic speech, simulated instruments and a local test gRPC service. A physical phone, live microphone and live game session still need testing. Recognition may miss or mishear words, including negation. Keep the primary flight controls within reach and check the cockpit after each command.
 
@@ -43,14 +43,25 @@ This community project is neither endorsed nor supported by RSI or Cloud Imperiu
 4. Use the laptop's touch screen, mouse or default microphone. With the panel focused, use **1–9** in grid order, **F1–F5** for tabs and **M** to open voice control or stop listening. Key repeat and shortcuts inside dialogs are disabled. The shortcuts follow your layout. This is a button panel. Continuous steering and aiming stay on the gaming PC.
 5. If connection fails, check that the router allows communication between clients and TCP 2942 is reachable from the laptop on the private network. Avoid broad firewall exceptions. Disconnect and restore **Local Only** after use.
 
-## Fly with friends
+## Rescue a crew member
+
+Join **Crew → Persistent → Systems** on Android or Windows, or [open the hosted map](https://rooms-production-b6be8285.up.railway.app/) to use the buttons. Creating a persistent room requires a private creation key. Invited friends need only the room code or link. The downloadable HTML client supports the lobby and tasks. Use the hosted web app for the shared map.
+
+1. In **Voice → Hands-free**, say **“Crew, need help at Levski”** followed by **“Crew, confirm”** to post an evacuation request.
+2. Another player says **“Crew, accept evacuation”** or **“Crew, accept evacuation Levski”**. Verify the call sign and location before saying **“Crew, confirm”**. Use **“Crew, cancel”** to discard the preview.
+3. The map shows **rescuer → caller** and their destination. A dashed arrow links distinct points in view when the rescuer has shared a recent on-site report. Game telemetry stays local. These are schematic charts based on reports.
+4. Say **“Crew, arrived for rescue”** or **“Crew, cancel rescue”** and confirm. The caller can clear their report. Only one pilot can claim an SOS. Disconnecting the rescuer's last screen releases it. Reports expire after 30 minutes or on a service restart.
+
+Incoming calls and assignments use the device's offline voice. Adjust **Crew announcements** in settings independently on each screen. See the [version history](CHANGELOG.md) for voice prompts, navigation, shared supplies, UEX links and the operation map.
+
+## Temporary rooms with friends
 
 1. Open **Crew** beside the ship name. Choose **Host → Internet**, enter your call sign and role, then select **Create room**. The host keeps the app or browser tab open.
-2. Share only the eight-character room code with your crew. Friends choose **Join → Internet** or open the [standalone Crew file](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-Crew-0.7.0.html) in a WebRTC browser. They can host, join, choose roles and respond to tasks. Voice and ship instruments require the full app.
+2. Share only the eight-character room code with your crew. Friends choose **Join → Internet** or open the [standalone Crew file](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.14.0/Handsoff-Crew-0.14.0.html) in a WebRTC browser. They can host, join, choose roles and respond to tasks. Voice and ship instruments require the full app.
 3. When everyone arrives, select **Lock room** and start a **Ready check**. The host also responds. Rotating the code keeps current members connected. Remove unwanted members separately.
 4. In the full app, open **Crew → Voice** and enable hands-free. Try “Crew, ready check” as host, then “Crew, confirm”. Check the recipient and confirm within 15 seconds. Crew requests are messages for players and never operate the ship.
 
-Up to 16 devices can join a room, including the host. A room lives on its host device. Internet mode uses PeerJS signaling and WebRTC, which can relay traffic and expose network addresses to peers. Network restrictions may prevent a connection. Use practice or LAN for an offline session. Keep ports 2942–2944 private. Never send anyone your game passphrase or profile pairing key.
+Up to 16 devices can join a temporary room, including the host. The host keeps the room running. Internet mode uses PeerJS signaling and WebRTC, which can relay traffic and expose network addresses to peers. Network restrictions may prevent a connection. Use practice or LAN for an offline session. Keep ports 2942–2944 private. Never send anyone your game passphrase or profile pairing key.
 
 ## Set up a second display
 

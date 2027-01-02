@@ -1,0 +1,95 @@
+#navigation{min-width:0}
+.skyTools{margin-bottom:16px}
+.skySystems{width:min(380px,100%)}
+.skySystems button[aria-pressed=true]{color:var(--mint);background:#173942}
+.skyLayout{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,30%);gap:16px;align-items:start}
+.skyChart{overflow:hidden;padding:0}
+.skyTrail{padding:7px 16px;gap:4px;min-height:54px}
+.skyTrail .textlink{padding:4px;min-height:36px;font-size:15px}
+.skyTrail .textlink:last-child{color:var(--mint)}
+.skyView{isolation:isolate;position:relative;overflow:hidden;aspect-ratio:3/2;container-type:inline-size}
+.skyView>canvas{position:absolute;width:100%;height:100%;inset:0;z-index:-1}
+.skyView .skyBody,.skyView .skyBody:enabled:hover,.skyView .skyBody[aria-pressed=true]{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;transform:translate(-50%,-50%);background:transparent;padding:0;border:none;color:#edf6ff;gap:0;min-width:44px;min-height:44px;overflow:visible}
+.world{display:grid;place-items:center;position:relative;width:clamp(28px,6.6cqw,65px);aspect-ratio:1;border-radius:50%;transition:transform .16s ease-out}
+.skyGlobe{width:100%;display:block;border-radius:50%;filter:drop-shadow(0 0 9px color-mix(in srgb,var(--glow) 23%,transparent))}
+.star .skyGlobe{filter:drop-shadow(0 0 15px var(--glow)) drop-shadow(0 0 36px var(--glow))}
+.belt .world{width:clamp(29px,7cqw,65px);border:2px dotted var(--glow);padding:7px}
+.moon:not(.center) .world{width:clamp(22px,4.7cqw,44px)}
+.station.skyBody{bottom:auto;text-shadow:none;border:0}
+.skyBody.station .world{border:1px solid #6f9ca8;color:var(--glow);background:#13263a;width:clamp(26px,4.6cqw,46px);border-radius:8px}
+.skyBody.station svg{width:60%;height:60%}
+.center .world{width:clamp(42px,10.5cqw,104px)}
+.center.star .world{width:clamp(32px,8cqw,78px)}
+.skyBody:hover .world{transform:scale(1.11)}
+.worldName{position:absolute;top:calc(100% + 1px);line-height:1.13;font-size:clamp(11px,2.1cqw,16px);font-weight:550;min-width:70px;width:max-content;max-width:25cqw;text-shadow:0 1px 5px #030813,0 1px 3px #030813}
+.skyBody[aria-pressed=true] .worldName{color:var(--mint);font-weight:700}
+.skyBody.here .world{outline:2px solid var(--mint);outline-offset:3px}
+.skyBody.here .worldName{top:calc(100% + 7px);color:var(--mint)}
+.skySelf{position:absolute;left:calc(50% - 5px);top:-12px;border-top:8px solid var(--mint);border-inline:5px solid transparent}
+.skyCount{position:absolute;right:-11px;top:-7px;min-width:21px;padding:2px 6px;border-radius:12px;background:#a0dfff;color:#0b2132;box-shadow:0 0 0 2px #0f2335;font:700 13px/1.3 Consolas,monospace}
+.skyCount.sos{background:#ff977c}.skyCount.stale{background:#9eafbc}
+.skyFoot{padding:15px 20px;display:grid;gap:6px}
+.skySide{display:grid;gap:16px;min-width:0}
+.skySide .pane{padding:18px}
+.skySide .muted{font-size:13px;overflow-wrap:anywhere}
+.skySide small{letter-spacing:.04em}
+.skyPlace{display:block;font-size:17px;font-weight:600;line-height:1.35;overflow-wrap:anywhere;margin:10px 0}
+.skyFollow{padding:5px 9px;min-height:36px;font-size:12px}
+.skyDestination{color:#ffd698;justify-content:start;padding:4px 0 10px;text-align:left;background:none;border:none}
+.skyReports{margin:12px 0;max-height:47vh;overflow:auto;scrollbar-width:thin}
+.skyCall{margin:7px 0;width:100%;display:grid;justify-content:stretch;gap:3px;text-align:left;overflow-wrap:anywhere;border-left:3px solid var(--mint)}
+.skyCall.bound{border-left-color:#f8cc83}.skyCall.sos{border-left-color:#ff8a70;color:#ffc2ac}
+.skyCall.stale{border-left-color:#778998;color:#a6b0bd}
+.skyCall .muted{font-weight:400}
+.skyManual{border-top:1px solid var(--line);padding-top:12px}
+.skyManual button{padding:3px 0;color:var(--mint)}
+.skyHelp{margin-top:12px}.skyHelp summary{cursor:pointer;color:var(--mint)}.skyHelp p{margin-top:7px}
+.skyLookup{max-height:min(420px,46vh);overflow-y:auto}
+.skyLookup small{padding:14px 0 5px}
+.skyLookupItem{justify-content:space-between;text-align:left;width:100%;padding:6px;background:none;border-radius:0;border-width:0 0 1px}
+.skyLookupItem span{font-size:12px}
+#navigationTab{overflow-wrap:anywhere}
+@media(max-width:1060px){
+ .top:has(#navigationTab:not([hidden])){flex-wrap:wrap;padding:9px 0}
+ .top:has(#navigationTab:not([hidden])) nav{order:3;flex:1 0 100%}
+}
+@media(max-width:920px){
+ .skyLayout{grid-template-columns:minmax(0,1fr)}
+ .skySide{grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr))}
+ .skyReports{max-height:none}
+}
+@media(max-width:745px){
+ .skyTools{margin-bottom:10px}.skySystems,.skyActions{width:100%}
+ .skyActions{gap:6px}.skyActions button{font-size:12px;gap:4px;padding:6px;flex:auto}
+ .skyActions svg{width:15px}
+ .skyChart{padding:0!important}
+ .skyView{aspect-ratio:1.1}
+ .skyTrail{gap:2px;padding:4px 9px;min-height:42px}
+ .skyTrail .textlink{font-size:12px;padding:3px}
+ .skyFoot,.skySide .pane{padding:12px}
+ .skyFoot .muted{font-size:12px}.skyLayout,.skySide{gap:10px}
+ .skyView .worldName{min-width:0;max-width:24cqw}
+ nav:has(#navigationTab:not([hidden])) button{font-size:11px;min-width:0;padding:5px 2px}
+}
+@media(max-width:415px){
+ .skyActions svg{display:none}.skyActions button{padding:4px 3px}
+ .skySystems button{min-width:0}
+}
+
+.skyCount.bound{background:#ffcf80}
+@media(max-width:450px){
+ nav:has(#navigationTab:not([hidden])) button{font-size:10px;overflow-wrap:normal}
+ nav:has(#navigationTab:not([hidden])) #suppliesTab{flex:1.28}
+ #navigationTab[hidden]{display:none}
+ .skyActions button{min-width:0;overflow-wrap:anywhere}
+}
+
+.skyCount.rescue{background:var(--mint)}
+.skyRoutes:not([hidden]){display:grid;gap:6px;border-top:1px solid var(--line);padding:12px 14px;background:#0b2129}
+.skyRoute{display:flex;width:100%;justify-content:space-between;text-align:left;gap:10px;padding:10px 12px;border:1px solid #28665f;background:#103432;color:var(--mint)}
+.skyRoute span{display:grid;flex:1;min-width:0;gap:4px;overflow-wrap:anywhere}
+.skyRoute small{font-weight:500;color:#b1d6d3}
+.skyRescueActions{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.skyRescueActions button{flex:auto;font-size:13px;min-height:42px}
+.skyRescueActions button:not(.danger){color:var(--mint);background:#143537;border-color:#28665f}
+.skyRescueActions svg,.skyRoute svg{width:18px;height:18px;flex:none}

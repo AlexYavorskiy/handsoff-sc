@@ -16,3 +16,8 @@ out/
 *.zip
 *.pem
 .env*
+
+node_modules/
+*.sqlite
+*.sqlite-*
+*.sqlite.tmp

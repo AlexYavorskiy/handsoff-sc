@@ -13,17 +13,19 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
 final class PairingStore {
-    private static final String ALIAS="handsoff.profile.sync.v1";
+    private final String alias;
     private final SharedPreferences preferences;
-    PairingStore(Context context){
-        preferences=context.getSharedPreferences("sync",Context.MODE_PRIVATE);
+    PairingStore(Context context){this(context,false);}
+    PairingStore(Context context,boolean crew){
+        alias=crew?"handsoff.crew.personal.v1":"handsoff.profile.sync.v1";
+        preferences=context.getSharedPreferences(crew?"crewPersonal":"sync",Context.MODE_PRIVATE);
     }
     private SecretKey key() throws Exception{
         KeyStore store=KeyStore.getInstance("AndroidKeyStore");
         store.load(null);
-        if(store.containsAlias(ALIAS))return (SecretKey)store.getKey(ALIAS,null);
+        if(store.containsAlias(alias))return (SecretKey)store.getKey(alias,null);
         KeyGenerator gen=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
-        gen.init(new KeyGenParameterSpec.Builder(ALIAS,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
+        gen.init(new KeyGenParameterSpec.Builder(alias,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setKeySize(256)
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());
         return gen.generateKey();

@@ -4,7 +4,7 @@
 
 Kostenloses, unabhängiges Cockpit mit lokaler Spracherkennung, Schiffsprofilen und Server-Telemetrie. Weder RSI noch Cloud Imperium Games unterstützen oder empfehlen dieses Projekt.
 
-[Android-APK](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-SC-0.7.0-Android.apk) · [Windows-ZIP](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-SC-0.7.0-Windows-x64.zip) · [Prüfsummen](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/SHA256SUMS-0.7.0.txt) · [Crew im Browser](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-Crew-0.7.0.html) · [Änderungen in 0.7.0](https://github.com/AlexYavorskiy/handsoff-sc/releases/tag/v0.7.0)
+[Android-APK](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.14.0/Handsoff-SC-0.14.0-Android.apk) · [Windows-ZIP](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.14.0/Handsoff-SC-0.14.0-Windows-x64.zip) · [Prüfsummen](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.14.0/SHA256SUMS-0.14.0.txt) · [Crew im Browser](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.14.0/Handsoff-Crew-0.14.0.html) · [Änderungen in 0.14.0](https://github.com/AlexYavorskiy/handsoff-sc/releases/tag/v0.14.0)
 
 ## Vor der Installation
 
@@ -40,9 +40,17 @@ Beide Rechner über LAN oder WLAN mit demselben vertrauenswürdigen Router verbi
 
 Touchscreen, Maus und das Standardmikrofon des Laptops sind verfügbar. Im aktiven Fenster bedienen **1–9** die nummerierten Tasten, **F1–F5** wechseln den Bereich und **M** öffnet die Spracheingabe oder stoppt das Mikrofon. Dialoge sperren diese Kürzel. Steuerachsen und Zielen bleiben am Spiel-PC.
 
-## Mit der Crew fliegen
+## Evakuierung
 
-Öffne **Crew → Erstellen → Internet**, wähle Rufzeichen und Rolle und erstelle den Raum. Teile nur den achtstelligen Raumcode. Freunde wählen **Beitreten → Internet** oder öffnen die [Crew-Datei](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-Crew-0.7.0.html) in einem Browser mit WebRTC. Bis zu 16 Geräte einschließlich des Gastgebers können teilnehmen. Lass das Fenster des Gastgebers geöffnet. Sperre den Raum und starte die Bereitschaftsprüfung, sobald alle da sind.
+Öffne **Crew → Dauerhaft → Systeme** oder die [Onlinekarte](https://rooms-production-b6be8285.up.railway.app/). Zum Erstellen eines dauerhaften Raums brauchst du einen privaten Schlüssel. Gäste nutzen den Einladungslink oder den Raumcode.
+
+Im Freisprechmodus meldest du mit „Crew, Hilfe bei Levski“ und „Crew, bestätigen“ einen Notruf. Ein Pilot sagt „Crew, Evakuierung übernehmen“ und bestätigt nach Prüfung des Rufzeichens und Orts mit „Crew, bestätigen“. Bei mehreren Notrufen den Ort oder das Rufzeichen anhängen. Die Karte zeigt Retter → Hilfesuchender. „Crew, am Einsatzort“ meldet die Ankunft, „Crew, Einsatz abgeben“ gibt den Einsatz frei. Der Hilfesuchende kann die Meldung löschen. Nur gemeldete Orte werden geteilt. Die Sprachansagen sind auf jedem Gerät separat einstellbar.
+
+[Versionsverlauf](../CHANGELOG.md)
+
+## Temporärer Raum
+
+Öffne **Crew → Erstellen → Internet**, wähle Rufzeichen und Rolle und erstelle den Raum. Teile nur den achtstelligen Raumcode. Freunde wählen **Beitreten → Internet** oder öffnen die [Crew-Datei](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.14.0/Handsoff-Crew-0.14.0.html) in einem Browser mit WebRTC. Bis zu 16 Geräte einschließlich des Gastgebers können teilnehmen. Lass das Fenster des Gastgebers geöffnet. Sperre den Raum und starte die Bereitschaftsprüfung, sobald alle da sind.
 
 Im Browser lassen sich Rollen und Aufträge verwalten. Sprachbefehle erfordern die App und eine Bestätigung innerhalb von 15 Sekunden. Crew-Aufträge lösen keine Schiffsaktionen aus. Der Raum läuft auf dem Gerät des Gastgebers. Im Internet vermittelt PeerJS die Verbindung. WebRTC kann Relais einsetzen und Netzwerkadressen für Teilnehmer sichtbar machen. Bei Netzwerkproblemen ist ein Beitritt eventuell nicht möglich. Übungsmodus und LAN funktionieren ohne externe Vermittlung. Ports 2942–2944 geschlossen halten und weder Spielpassphrase noch Kopplungscode weitergeben.
 

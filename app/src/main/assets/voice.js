@@ -1,5 +1,38 @@
 'use strict';
-let handsFree=false;
+let handsFree=false, navigationOnly=false;
+let spokenTurn=null, readingId=0;
+// A reply owns the audio turn until the native synthesizer has finished.
+// Drain the speaker tail before opening a fresh capture. Never reuse a ticket.
+function stopReading(){
+  if(!spokenTurn)return;
+  clearTimeout(spokenTurn.timer);
+  spokenTurn=null;
+  native?.narrate?.(lang,'',0);
+}
+function uttered(value){
+  const turn=spokenTurn;
+  if(!turn||turn.id!==Math.abs(+value)||turn.done)return;
+  turn.done=true;
+  clearTimeout(turn.timer);
+  turn.timer=setTimeout(()=>{
+    if(turn!==spokenTurn)return;
+    spokenTurn=null;
+    turn.resume?.(+value>0);
+    if(handsFree&&!spokenTurn)resumeVoice();
+  },300);
+}
+function readAnswer(line,resume,announcement=null){
+  stopReading();
+  if(recording||handsFree)finishCapture();
+  if(!native?.narrate){resume?.(false);return;}
+  const id=++readingId;
+  spokenTurn={id,resume,announcement,timer:setTimeout(()=>{
+    native.narrate(lang,'',0);
+    uttered(-id);
+  },Math.min(180000,10000+line.length*160))};
+  if(handsFree)statusBadge(tr('Отвечаю'));
+  try{native.narrate(lang,line,id);}catch{uttered(-id);}
+}
 function statusBadge(label,live=false){
   const button=$('talk');
   $('voiceBadge').textContent=label;
@@ -7,6 +40,7 @@ function statusBadge(label,live=false){
   button.setAttribute('aria-pressed',String(handsFree));
   $('crewVoice').setAttribute('aria-pressed',String(handsFree));
   $('crewVoice').textContent=handsFree?tr('Остановить')+' · '+label:tr('Голос');
+  window.crewPlan?.voiceBadge();
   button.classList.toggle('listening',live);
   button.title=handsFree?label+' · '+tr('Остановить'):tr('Голосовые команды');
   button.setAttribute('aria-label',button.title);
@@ -17,10 +51,11 @@ function promptVoice(short,full,live=false){
   $('voiceInfo').textContent=full;
 }
 function voiceBlocked(){
+  if(navigationOnly)return state!=='live' && state!=='demo';
   return crewVoiceOnly?!crew?.online:disabled()&&!crew?.online;
 }
 function suspended(){
-  return ['settings','guard','editor','languages'].some(id=>$(id).open);
+  return !!spokenTurn || ['settings','guard','editor','languages'].some(id=>$(id).open);
 }
 function pauseVoice(){
   if(!handsFree)return;
@@ -45,7 +80,10 @@ function finishCapture(){
 }
 function endVoice(close=false,release=false){
   handsFree=false;
-  if(close)crewVoiceOnly=false;
+  stopReading();
+  if(crewPending?.named||crewPending?.q?.op==='rescue')crewDismiss();
+  if(crew)crew.spokenReport=false;
+  if(close)navigationOnly=crewVoiceOnly=false;
   finishCapture();
   statusBadge('');
   if(close && $('speaker').open)$('speaker').close();
@@ -61,6 +99,11 @@ function nextPhrase() {
   if(handsFree&&!suspended())nextListen=setTimeout(resumeVoice,120);
 }
 function recognize(text,continuous){
+  if(spokenTurn||window.crewPlan?.query(text,continuous))return;
+  if(navigationOnly){
+    if(!continuous)$('voiceInfo').textContent=tr('Нет такой команды');
+    return;
+  }
   if(crewSpeech(text,continuous))return;
   const decoded=matchSpeech(text,continuous);
   if(!decoded){
@@ -164,6 +207,8 @@ async function beginVoice(){
 function audioMessage(event,value){
   const sep=value.indexOf('|'),ticket=Number(value.slice(0,sep)),payload=value.slice(sep+1);
   if(!stillCurrent(ticket))return;
+  recording.idle=event==='listening';
+  if(event==='voiceStart')return;
   if(event==='retry'){
     finishCapture();
     statusBadge(tr('Пауза'));
@@ -190,21 +235,24 @@ function initVoice(){
   for(const name of ['guard','editor','settings'])$(name).addEventListener?.('close',resumeVoice);
   $('talk').onclick=()=>{
     if(handsFree){endVoice(true);notify(tr('Микрофон отключён'));return;}
-    crewVoiceOnly=!!crew?.online&&($('crewDialog').open||!!disabled());
+    crewVoiceOnly=!!crew?.online&&($('crewDialog').open||$('crewWorkspace')?.open||!!disabled());
+    navigationOnly=!crew?.online&&!!window.crewPlan&&((state==='live'&&!!disabled())||!!$('crewWorkspace')?.open);
     if(voiceBlocked()){notify(tr('Для голоса нужны кресло пилота и разрешение команд'));return;}
-    const commands=crewVoiceOnly?[]:[...customWords(profiles,shipProfile()).map(o=>o.s),...phrases.map(row=>row[2])];
+    const commands=(navigationOnly||crewVoiceOnly)?[]:[...customWords(profiles,shipProfile()).map(o=>o.s),...phrases.map(row=>row[2])];
     if(crew?.online)commands.unshift(crewPhrases());
+    else if(window.crewPlan)commands.unshift(window.crewPlan.questions());
     $('vocabulary').textContent=commands.join(' · ');
     $('wakeExample').hidden=!native;
-    $('wakeExample').textContent=crewVoiceOnly?crewPhrase('ready')+' · '+crewPhrase('confirm')+' / '+crewPhrase('abort'):
+    $('wakeExample').textContent=navigationOnly?window.crewPlan.questions():crewVoiceOnly?crewPhrase('ready')+' · '+crewPhrase('confirm')+' / '+crewPhrase('abort'):
       tr('Без рук')+' · '+wakeName+', '+choicesFor('lights')[0][2]+'. '+tr('Нажмите микрофон ещё раз, чтобы остановить.');
-    $('utterance').placeholder=crewVoiceOnly?crewPhrase('check'):tr('Включи фары');
+    $('utterance').placeholder=navigationOnly?window.crewPlan.questions().split(' · ')[0]:crewVoiceOnly?crewPhrase('check'):tr('Включи фары');
     $('speaker').showModal();
     $('voiceInfo').textContent=native?tr('Нажмите кнопку, затем говорите после надписи «Слушаю».'):
       tr('Введите фразу для проверки в демо.');
   };
   $('speaker').onclose=()=>{if(!handsFree)endVoice();$('utterance').value='';};
   $('record').onclick=()=>{
+    if(spokenTurn){stopReading();}
     if(recording){
       endVoice();
       $('voiceInfo').textContent=tr('Микрофон отключён');

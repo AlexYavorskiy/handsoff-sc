@@ -156,6 +156,7 @@ function canPress(item) {
 }
 let renderedKeys='',lastReadings='';
 function render() {
+  window.crewPlan?.frame();
   profileChanged();
   drawStats();
   if(voiceBlocked() && (handsFree || $('speaker').open))endVoice(true);
@@ -334,14 +335,19 @@ $('pair').onsubmit=e=>{
   timer=setTimeout(()=>{stop(tr('Нет кадров от игры. Проверьте соединение и настройки.'));connectionSettings();},9000);
 };
 window.feed=(event,value)=>{
+  if(event==='cloudKey'){cloudSavedChanged(value);return;}
+  if(event==='cloudFailed'){crewError('storage');return;}
   if(event==='crew'){crewEvent(value);return;}
+  if(event==='uttered'){uttered(value);return;}
   if(event==='altitudeError'){voiceUnavailable();return;}
   if(event==='ready'&&native?.desktop){syncSend({op:'load'});return;}
   if(['syncLoad','syncFailed','sync'].includes(event)){syncEvent(event,value);return;}
   if(event==='result'||event==='error')value=tr(value);
-  if(['micError','pcm','listening','retry'].includes(event)){audioMessage(event,value);return;}
+  if(['micError','pcm','listening','voiceStart','retry'].includes(event)){audioMessage(event,value);return;}
   if(event==='mute'){endVoice(true,true);return;}
+  if(event==='foreground'){window.crewPlan?.announcements.foreground(true);return;}
   if(event==='background'){
+    window.crewPlan?.announcements.foreground(false);
     crewBackground();
     suspendLanding();
     endVoice(true,true);
@@ -376,6 +382,9 @@ setInterval(()=>{
   }
 },250);
 window.back=()=>{
+  if($('crewPrompt').open){crewDismiss();return true;}
+  if($('speaker').open){$('speaker').close();return true;}
+  if(window.crewPlan?.back())return true;
   if($('languages').open){if(savedLang)$('languages').close();return true;}
   for(const name of ['crewPrompt','syncDialog','guard','speaker','crewDialog','editor','diagnostics','settings']){
     if($(name).open){$(name).close();return true;}

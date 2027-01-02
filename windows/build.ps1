@@ -29,9 +29,11 @@ foreach($file in 'LICENSE','NOTICE'){Copy-Item "$deps/wv/$file.txt" "$dist/notic
 if(Test-Path 'THIRD_PARTY.md'){ Copy-Item 'THIRD_PARTY.md' "$dist/notices" -Force }
 if(Test-Path 'notices'){ Copy-Item 'notices/*' "$dist/notices" -Recurse -Force }
 Copy-Item 'app/src/main/assets/*' "$dist/ui" -Recurse -Force
+& node tools/planner.cjs "$dist/ui"
+if($LASTEXITCODE){throw 'Crew planner failed'}
 Copy-Item 'windows/windows.js','windows/windows.css' "$dist/ui" -Force
 $html=Get-Content 'app/src/main/assets/index.html' -Raw
-$html=$html.Replace("connect-src wss://0.peerjs.com;","connect-src 'self' wss://0.peerjs.com;").Replace(' file:','').Replace('<script defer src="language.js">','<script defer src="windows.js"></script><script defer src="language.js">')
+$html=$html.Replace("connect-src wss://0.peerjs.com wss://rooms-production-b6be8285.up.railway.app;","connect-src 'self' wss://0.peerjs.com wss://rooms-production-b6be8285.up.railway.app;").Replace(' file:','').Replace('<script defer src="language.js">','<script defer src="windows.js"></script><script defer src="language.js">')
 $html=$html.Replace('</head>','<link rel="stylesheet" href="windows.css"></head>')
 $options=@('/nologo','/target:winexe','/platform:x64','/optimize+','/codepage:65001',"/out:$dist/Handsoff SC.exe","/r:$dist/Microsoft.Web.WebView2.Core.dll","/r:$dist/Microsoft.Web.WebView2.WinForms.dll",'/r:System.Web.Extensions.dll','/r:System.Security.dll')
 $speech = Get-ChildItem "$env:WINDIR/Microsoft.NET/assembly/GAC_MSIL/System.Speech" -Filter System.Speech.dll -Recurse | Select-Object -First 1

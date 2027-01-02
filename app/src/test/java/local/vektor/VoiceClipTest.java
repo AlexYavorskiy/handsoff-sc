@@ -18,6 +18,17 @@ public class VoiceClipTest {
         assertTrue(c.push(silence,640));
         assertTrue(c.complete());
     }
+    @Test public void speechStartStaysLatchedThroughPausesButIgnoresClicks(){
+        VoiceClip c=new VoiceClip(true);
+        assertFalse(c.hasSpeech());
+        c.push(tone,640);
+        for(int i=0;i<20;i++)c.push(silence,640);
+        assertFalse(c.hasSpeech());
+        for(int i=0;i<7;i++)c.push(tone,640);
+        assertTrue(c.hasSpeech());
+        for(int i=0;i<25;i++)c.push(silence,640);
+        assertTrue(c.hasSpeech());
+    }
     @Test public void neverAcceptTruncatedAudio(){
         VoiceClip c=new VoiceClip(true);
         for(int i=0;i<249;i++)assertFalse(c.push(tone,640));

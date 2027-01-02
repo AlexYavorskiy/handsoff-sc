@@ -76,7 +76,60 @@ internal sealed class Host : Form {
             }
         }catch(Exception){VoiceUnavailable();}
     }
+    // Keep navigation and landing on separate channels so a reset of the
+    // landing instruments cannot cancel a pending location prompt.
+    SpeechSynthesizer replies;
+    Prompt activeReply;
+    int replyId;
+    void StopReplies(){
+        activeReply=null;
+        replyId=0;
+        var last=replies;
+        replies=null;
+        if(last!=null)try{last.SpeakAsyncCancelAll();last.Dispose();}catch{}
+    }
+    void ReplyResult(int ticket){
+        if(!closed)web.CoreWebView2.PostWebMessageAsJson(json.Serialize(new string[]{"uttered",ticket.ToString()}));
+    }
+    void Narrate(string language,string line,int ticket){
+        if(ticket<=0){StopReplies();return;}
+        if(String.IsNullOrEmpty(line)||line.Length>3500||!("ru"==language||"en"==language||"de"==language||"zh"==language)){
+            ReplyResult(-ticket);return;
+        }
+        try{
+            if(replies==null||replies.Voice.Culture.TwoLetterISOLanguageName!=language){
+                StopReplies();
+                replies=new SpeechSynthesizer();
+                string selected=null;
+                foreach(var v in replies.GetInstalledVoices()){
+                    if(v.Enabled&&v.VoiceInfo.Culture.TwoLetterISOLanguageName==language){selected=v.VoiceInfo.Name;break;}
+                }
+                if(selected==null){StopReplies();ReplyResult(-ticket);return;}
+                replies.SelectVoice(selected);
+                replies.Rate=1;
+#if CHECK
+                replies.SetOutputToNull();
+#else
+                replies.SetOutputToDefaultAudioDevice();
+#endif
+                replies.SpeakCompleted+=delegate(object sender,SpeakCompletedEventArgs e){
+                    if(closed)return;
+                    BeginInvoke((Action)delegate{
+                        if(closed||sender!=replies||e.Prompt!=activeReply)return;
+                        int done=replyId;
+                        activeReply=null;
+                        replyId=0;
+                        ReplyResult(e.Cancelled||e.Error!=null?-done:done);
+                    });
+                };
+            }
+            if(activeReply!=null)replies.SpeakAsyncCancelAll();
+            replyId=ticket;
+            activeReply=replies.SpeakAsync(line);
+        }catch(Exception){StopReplies();ReplyResult(-ticket);}
+    }
     void Stop(){
+        StopReplies();
         Silence();
         tray.Visible=false;
         if(writer!=null){try{writer.Dispose();}catch{} writer=null;}
@@ -119,16 +172,16 @@ internal sealed class Host : Form {
         writer=new StreamWriter(p.StandardInput.BaseStream,new UTF8Encoding(false)){AutoFlush=true};
         p.BeginOutputReadLine();
     }
-    void Pairing(string value){
+    void Pairing(string value,bool cloud=false){
         try{
             string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HandsoffSC");
 #if CHECK
             folder=Path.Combine(root,"test-data");
 #endif
-            string path=Path.Combine(folder,"pairing.dat");
+            string path=Path.Combine(folder,cloud?"crew-personal.dat":"pairing.dat");
             if(value==null){
                 string stored=File.Exists(path)?Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(path),null,DataProtectionScope.CurrentUser)):"";
-                web.CoreWebView2.PostWebMessageAsJson(json.Serialize(new string[]{"syncLoad",stored}));
+                web.CoreWebView2.PostWebMessageAsJson(json.Serialize(new string[]{cloud?"cloudKey":"syncLoad",stored}));
             }else if(value.Length==0){
                 File.Delete(path);
             }else if(value.Length<512){
@@ -136,7 +189,7 @@ internal sealed class Host : Form {
                 File.WriteAllBytes(temp,ProtectedData.Protect(Encoding.UTF8.GetBytes(value),null,DataProtectionScope.CurrentUser));
                 if(File.Exists(path))File.Replace(temp,path,null);else File.Move(temp,path);
             }
-        }catch(Exception){web.CoreWebView2.PostWebMessageAsJson(json.Serialize(new string[]{"syncFailed",""}));}
+        }catch(Exception){web.CoreWebView2.PostWebMessageAsJson(json.Serialize(new string[]{cloud?"cloudFailed":"syncFailed",""}));}
     }
     void Message(object sender,CoreWebView2WebMessageReceivedEventArgs e){
         if(e.Source!=Home||closed)return;
@@ -153,7 +206,17 @@ internal sealed class Host : Form {
                     tray.Visible=(bool)a[1];
                     Text=tray.Visible?"Handsoff SC  •  "+a[2]:"Handsoff SC";
                     tray.Text=Text.Substring(0,Math.Min(63,Text.Length));return;
+                case "narrate":Narrate((string)a[1],(string)a[2],(int)a[3]);return;
                 case "altitude":Altitude((string)a[1],(int)a[2]);return;
+                case "openUEX":{
+                    string url=a[1] as string;
+                    if(url!=null && url.Length<1024 && System.Text.RegularExpressions.Regex.IsMatch(url,
+                        @"\Ahttps://uexcorp\.space/(?:(?:commodities|items)/info/name/[a-z0-9-]+/|commodities/|search\?q=[A-Za-z0-9%._~!*'()-]+)\z")){
+                        try { Process.Start(new ProcessStartInfo(url){UseShellExecute=true}); } catch {}
+                    }
+                    return;
+                }
+                case "cloudKey":Pairing((string)a[1],true);return;
                 case "profilePrefs":Pairing((string)a[1]);return;
                 case "crew":case "sync":case "listen":case "cancel":case "connect":case "disconnect":case "press":
                     if(writer!=null)writer.WriteLine(line);return;

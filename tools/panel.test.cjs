@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 const java = fs.readFileSync('app/src/main/java/local/vektor/GameLink.java','utf8');
-const panel = ['language.js','dictionary.js','layouts.js','voice.js','merge.js','sync.js','landing.js','room.js','internet.js','crew.js','panel.js'].map(f=>fs.readFileSync('app/src/main/assets/'+f,'utf8')).join('\n');
+const panel = ['language.js','dictionary.js','layouts.js','voice.js','merge.js','sync.js','landing.js','room.js','internet.js','cloud.js','crew.js','panel.js'].map(f=>fs.readFileSync('app/src/main/assets/'+f,'utf8')).join('\n');
 const whitelist = new Set([...java.matchAll(/"(v_[a-z0-9_]+)"/g)].map(m=>m[1]));
 
 function fixture(language="ru") {
@@ -626,4 +626,325 @@ test('network selection is explicit and local room creation does not contact the
   run("crewStart('Player','pilot','create',{ip:'10.0.1.2',key:'A'.repeat(32)})");
   assert.equal(run("!!crew.net"),false);
   assert.equal(run("calls"),2);
+});
+
+// Use the same private scope and modules as the native planner, without the DOM mount.
+const navModules=['crew-server/web/languages.js','crew-server/web/systems.js','crew-server/web/navigation.js',
+  'windows/navigation-voice.js','windows/crew-announcements.js','windows/planner-adapter.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n');
+function navigatorFixture(locale='ru',solo=false){
+  const f=fixture(locale),{run,event,frame,get}=f;
+  run('(()=>{'+navModules+'})()');
+  run(`
+    const spoken=[],packets=[],mic=[];
+    native.narrate=(l,line,id)=>{if(id)spoken.push(line);};
+    native.listen=t=>mic.push(t);
+    setTimeout=(fn,ms)=>({fn,ms});
+    const speak=(line)=>recognize(line,true);
+    const complete=(success=true)=>{
+      const id=spokenTurn.id;
+      window.feed('uttered',String(success?id:-id));
+      spokenTurn.timer.fn();
+    };
+    state='connecting';
+    asrReady=true;
+  `);
+  event('frame',{...frame,shipKey:'',location:[{name:'Stanton'},{id:'Stanton2b'}],dest:'Levski',distance:5123000,eta:95,note:'Пешком'});
+  if(!solo)run(`
+    crew={cloud:true,id:31,online:true,socket:{readyState:1,send:v=>packets.push(JSON.parse(v))}};
+    crewBoard={me:1,people:[{id:1,name:'Me',online:true},{id:2,name:'Alfa',online:true},{id:3,name:'Beta',online:false},
+      {id:4,name:'Gamma',online:true}],orders:[]};
+    for(const member of crewBoard.people)member.role='crew';
+    const board=(reports,extra={})=>window.crewPlan.receive({reports,clock:Date.now(),...extra});
+    board([]);
+  `);
+  get('talk').onclick();
+  get('handsFree').onclick();
+  get('speaker').onclose();
+  assert.equal(run('handsFree'),true);
+  return f;
+}
+test('read-only, on-foot queries are local and keep the microphone muted during playback',()=>{
+  const {run,get,presses}=navigatorFixture('ru',true);
+  assert.match(get('vocabulary').textContent,/Куда мы летим/);
+  assert.equal(run('navigationOnly'),true);
+  for(const [text,expected] of [['Где я?',/Деймар/],['Куда мы летим?',/Левски/],['Сколько осталось?',/5123 километра, 1 минута, 35 секунд/]]){
+    const count=run('mic.length');
+    run('speak('+JSON.stringify(text)+')');
+    assert.match(run('spoken.at(-1)'),expected);
+    assert.equal(run('recording'),null);
+    run("speak('Вектор включить фары');window.feed('uttered','-900');resumeVoice()");
+    assert.equal(run('mic.length'),count);
+    run('complete()');
+    assert.equal(run('mic.length'),count+1);
+  }
+  run("data={location:[],dest:'Levski'};speak('Где я?')");
+  assert.match(run('spoken.at(-1)'),/не передала локацию/);
+  run("complete();speak('Сколько осталось?')");
+  assert.match(run('spoken.at(-1)'),/не передала/);
+  run("complete();data={eta:0};speak('Сколько осталось?')");
+  assert.match(run('spoken.at(-1)'),/0 секунд/);
+  assert.deepEqual(presses,[]);
+});
+test('a report requires a separate named voice confirmation, never a button, echo, numeric code or generic yes',()=>{
+  const {run,get}=navigatorFixture();
+  run("speak('Экипаж, доложить позицию')");
+  assert.match(run('spoken[0]'),/Деймар/);
+  assert.equal(get('crewYes').hidden,true);
+  assert.equal(run('crewPending.q.place'),undefined);
+  run("speak('Экипаж, подтверждаю Деймар'); crewConfirm();");
+  assert.equal(run('packets.length'),0);
+  run('complete()');
+  assert.equal(run('crewPending.timer.ms'),15000);
+  for(const s of ['Экипаж, подтверждаю','Экипаж, подтверждаю Левски','Экипаж, подтверждаю 20']){
+    run('speak('+JSON.stringify(s)+');complete()');
+    assert.equal(run('packets.length'),0);
+  }
+  run("speak('Экипаж подтверждаю Деймор.');speak('Экипаж подтверждаю Деймар')");
+  assert.equal(run('JSON.stringify(packets)'),JSON.stringify([{op:'report',place:'day',status:'at',previous:0}]));
+  assert.equal(run('crewPending'),null);
+  assert.equal(get('crewYes').hidden,false);
+  assert.doesNotMatch(run('spoken.at(-1)'),/отправлен/);
+  run("board([{id:1,place:'day',status:'at',at:Date.now()}],{ack:true})");
+  assert.equal(run('spoken.at(-1)'),'Доклад отправлен');
+});
+test('navigation cancels on timeout, a changed fix, stale frame, session change, mute, no voice, and voice abort',()=>{
+  for(const change of [
+    'time=17000;crewPending.timer.fn()',
+    "data.location=[{name:'Bloom'}];window.crewPlan.frame()",
+    'time=1501;window.crewPlan.frame()',
+    'crew.id++;window.crewPlan.frame()',
+    "board([{id:1,place:'lev',status:'at',at:Date.now()}])",
+    "window.feed('mute','')","speak('Экипаж, отмена')","window.feed('background','')","failure"
+  ]){
+    const {run}=navigatorFixture();
+    run("speak('Экипаж доложить позицию')");
+    run(change==='failure'?'complete(false)':'complete();'+change);
+    run("if(spokenTurn)complete();speak('Экипаж подтверждаю Деймар')");
+    assert.equal(run('packets.length'),0,change);
+    assert.equal(run('crewPending'),null,change);
+  }
+});
+test('no report is started for demo, empty, unsupported or disconnected navigation',()=>{
+  for(const change of ["state='demo'","data={}","data.location=[{name:'UNKNOWN'}]","crew.online=false","state='offline'"]){
+    const {run}=navigatorFixture();
+    run(change+";speak('Экипаж доложить позицию');complete();speak('Экипаж подтверждаю Деймар')");
+    assert.equal(run('packets.length'),0);
+    assert.equal(run('crewPending'),null);
+  }
+});
+test('crew summaries mark old reports, omit expired entries and deduplicate SOS and open help requests',()=>{
+  const {run}=navigatorFixture();
+  run(`board([{id:1,place:'sta',status:'sos',at:Date.now()},{id:2,place:'lev',status:'sos',at:Date.now()},
+     {id:3,place:'grim',status:'bound',at:Date.now()-400000},{id:4,place:'day',status:'at',at:Date.now()-1800100}]);
+     crewBoard.orders=[2,4].map(author=>({author,action:'assist',replies:[{id:1,state:'sent'}]}));
+     speak('Где экипаж?')`);
+  const summary=run('spoken.at(-1)');
+  assert.match(summary,/Alfa.*эвакуация.*Левски.*Beta.*В пути.*Грим Хекс.*Устаревший.*Не в сети/);
+  assert.doesNotMatch(summary,/Gamma|Деймар|Me,/);
+  run("complete();speak('Кому нужна помощь?')");
+  const help=run('spoken.at(-1)');
+  assert.equal(help.match(/Alfa/g).length,1);
+  assert.match(help,/Gamma/);
+  assert.doesNotMatch(help,/Beta/);
+  run("complete();board([]);crewBoard.orders[0].replies[0].state='done';crewBoard.orders[1].replies[0].state='declined';speak('Кому нужна помощь?')");
+  assert.match(run('spoken.at(-1)'),/запросов помощи нет/);
+  assert.equal(run('packets.length'),0);
+});
+test('all four languages support the spoken report and reject a conflicting server acknowledgement',()=>{
+  for(const lang of ['ru','en','de','zh']){
+    const {run}=navigatorFixture(lang);
+    run("const examples=window.crewPlan.examples().split(' · ');speak(examples[4]);complete();speak(examples[5]);");
+    assert.equal(run('packets[0].place'),'day');
+    run("board([],{ack:true,error:'changed'})");
+    assert.match(run('spoken.at(-1)'),/не отправлен|not sent|nicht gesendet|未能发送/);
+  }
+});
+test('all 51 spoken Russian names round trip and a more detailed local name stays private',()=>{
+  const {run,get}=navigatorFixture();
+  const atlas=require('../crew-server/web/systems.js');
+  for(const p of atlas.locations.values()){
+    const command="data.location=[{name:"+JSON.stringify(p.name)+"}];speak('Экипаж, доложить позицию')";
+    run(command);
+    const example=get('crewConfirmHint').textContent.split('\n')[1];
+    assert.ok(example.startsWith('Экипаж, подтверждаю '));
+    run('complete();speak('+JSON.stringify(example)+')');
+    assert.equal(run('packets.at(-1).place'),p.id,p.name);
+    run("crew.awaiting=null;board([],{ack:true});complete()");
+  }
+  run("data.location=[{id:'Stanton2b'},{name:'Private Detail'}];speak('Где я?')");
+  assert.match(run('spoken.at(-1)'),/Деймар.*Private Detail/);
+  run("complete();speak('Экипаж доложить позицию');complete();speak('Подтверждаю Деймар')");
+  assert.equal(run('packets.length'),52);
+  assert.doesNotMatch(run('JSON.stringify(packets)'),/Private Detail|Stanton2b/);
+});
+test('a late speech acknowledgement cannot revive a cancelled confirmation or a muted microphone',()=>{
+  const {run}=navigatorFixture();
+  run("speak('Экипаж доложить позицию');const oldId=spokenTurn.id;window.feed('mute','');window.feed('uttered',String(oldId));");
+  assert.equal(run('crewPending||recording||spokenTurn'),null);
+  assert.equal(run('handsFree'),false);
+  assert.equal(run('packets.length'),0);
+});
+
+function announcementFixture(language='ru'){
+  const f=navigatorFixture(language);
+  f.run(`
+    let settingsJson='{}';
+    native.saveDisplay=value=>{settingsJson=value;return true};
+    native.readDisplay=()=>settingsJson;
+    initLanding();
+    const timers=new Set();
+    setTimeout=(fn,ms)=>{const entry={fn,ms};timers.add(entry);return entry};
+    clearTimeout=t=>timers.delete(t);
+    const play=()=>{for(const t of [...timers])if(t.ms===240){timers.delete(t);t.fn()}};
+    const base=Date.now()-400;
+    const pos=(id=2,place='day',status='at',n=0)=>({id,place,status,at:base+n});
+    const help=(author=2,id=1,state='sent',to=1)=>({author,id,action:'assist',to,replies:[{id:to,state}]});
+    const orders=(...orders)=>crewUpdate({...crewBoard,orders});
+    const toggle=(id,value)=>{$(id).checked=value;$(id).onchange()};
+    native.listen=t=>{mic.push(t);window.feed('listening',t+'|')};
+    window.feed('listening',recording.ticket+'|');
+  `);
+  return f;
+}
+test('only new peer reports are spoken even with no mic, game or map open',()=>{
+  const {run,get,presses}=announcementFixture();
+  assert.equal(get('crewAudio').hidden,false);
+  run(`endVoice(true);state='offline';data={};
+    const old=pos(3,'grim','bound');
+    window.crewPlan.receive({reports:[old],clock:Date.now()},true);
+    board([old,pos(1),pos(4,'lev','sos',-120000)]);play()`);
+  assert.equal(run('spoken.length'),0);
+  run("board([old,pos()]);play()");
+  assert.match(run('spoken[0]'),/Alfa.*На месте.*Деймар.*Стэнтон/);
+  run("complete();board([pos(),old]);play();board([pos(2,'blo','bound',1),old]);play()");
+  assert.match(run('spoken[1]'),/Alfa.*В пути.*Блум.*Пайро/);
+  run("complete();board([]);play()");
+  assert.equal(run('spoken.length'),2);
+  assert.equal(run('mic.length'),1);
+  assert.equal(run('packets.length'),0);
+  assert.deepEqual(presses,[]);
+});
+test('assist and evacuation requests have priority, no echo, no duplicate, no closed or other tasks',()=>{
+  const {run}=announcementFixture();
+  run(`orders(help(2),help(3,2,'done'),help(1,3,'sent',2),help(4,4,'sent',3),
+    {...help(4,5),action:'cover'});board([pos(4),pos(2,'lev','sos')]);play()`);
+  assert.match(run('spoken[0]'),/Alfa.*эвакуация.*Левски/);
+  run('complete();play();complete();play()');
+  assert.match(run('spoken[1]'),/Gamma.*Деймар/);
+  assert.equal(run('spoken.length'),2);
+  run("orders(help(2,7),help(3,8));play();complete();orders(help(2,7),help(3,8,'accepted'));play()");
+  assert.equal(run('spoken.length'),3);
+  assert.match(run('spoken[2]'),/Beta.*Нужна помощь/);
+  assert.equal(run('packets.length'),0);
+});
+test('settings persist separately, immediately silence current and queued audio, manual questions still work',()=>{
+  const {run,get}=announcementFixture();
+  assert.equal(get('sayReports').checked,true);
+  assert.equal(get('sayHelp').checked,true);
+  run("board([pos()]);play();toggle('sayReports',false);play()");
+  assert.equal(run('spokenTurn'),null);
+  run("board([pos(3),pos(2,'lev','sos',1)]);play()");
+  assert.match(run('spoken[1]'),/эвакуация/);
+  run("orders(help(4));toggle('sayHelp',false);initLanding();play();board([pos(4,'lev','sos',2)]);play()");
+  assert.equal(get('sayReports').checked,false);
+  assert.equal(get('sayHelp').checked,false);
+  assert.equal(run('spoken.length'),2);
+  run("speak('Кому нужна помощь?');complete();toggle('sayReports',true);play()");
+  assert.equal(run('spoken.length'),3);
+  assert.match(run('spoken.at(-1)'),/Gamma/);
+  run("board([pos(2,'day','at',3)]);play();initLanding()");
+  assert.equal(run('spoken.length'),4);
+  assert.equal(get('sayReports').checked,true);
+  assert.equal(get('sayHelp').checked,false);
+});
+test('reconnect, room exit and Android background do not replay announcements',()=>{
+  const {run}=announcementFixture();
+  run(`board([pos()]);crew.online=false;window.crewPlan.reconnect();play();
+    orders(help());board([pos(2,'grim','sos',1)]);play();`);
+  assert.equal(run('spoken.length'),0);
+  run(`orders(help(),help(3,2));play();window.feed('background','');
+    board([pos(2,'day','at',2)]);window.feed('foreground','');play();`);
+  assert.equal(run('spoken.length'),1);
+  assert.equal(run('spokenTurn'),null);
+  run(`board([pos(2,'blo','at',3)]);play();board([pos(2,'blo','at',3),pos(3)]);
+    window.crewPlan.close();play()`);
+  assert.equal(run('spoken.length'),2);
+  assert.equal(run('spokenTurn'),null);
+  assert.equal(run('handsFree'),false);
+});
+test('speech input and named confirmation run before a queued alert, then capture resumes without echo',()=>{
+  const {run,presses}=announcementFixture();
+  run(`window.feed('voiceStart',recording.ticket+'|');board([pos()]);play()`);
+  assert.equal(run('spoken.length'),0);
+  run(`speak('Экипаж доложить позицию');play();complete();play();`);
+  assert.equal(run('spoken.length'),1);
+  assert.equal(run('crewPending.named'),'day');
+  run(`speak('Подтверждаю Деймар');play();board([pos(),pos(1)],{ack:true});play();complete();play()`);
+  assert.equal(run('spoken[1]'),'Доклад отправлен');
+  assert.match(run('spoken[2]'),/Alfa.*Деймар/);
+  assert.equal(run('recording'),null);
+  run(`speak('Экипаж, нужна помощь');complete()`);
+  assert.equal(run('packets.length'),1);
+  assert.equal(run('crewPending'),null);
+  assert.ok(run('recording.idle'));
+  assert.deepEqual(presses,[]);
+});
+test('withdrawn, expired and superseded updates are dropped, landing has priority',()=>{
+  const {run}=announcementFixture();
+  run(`board([pos()]);orders(help());orders();board([pos(2,'blo','at',2)]);
+    window.crewPlan.announcements.landing();play()`);
+  assert.equal(run('spoken.length'),0);
+  run('time+=2000;play()');
+  assert.match(run('spoken[0]'),/Блум/);
+  run("complete();board([pos(3)]);board([]);play();orders(help(2,4));time+=61000;play()");
+  assert.equal(run('spoken.length'),1);
+});
+test('help requests in non-cloud rooms, local languages and missing offline voice',()=>{
+  for(const lang of ['ru','en','de','zh']){
+    const {run}=announcementFixture(lang);
+    run("crew.cloud=false;orders(help(2));play()");
+    assert.equal(run('spoken[0]'),run("crewPerson(2).name+'. '+tr(taskNames.assist)+'.'"));
+    run("complete(false);orders(help(3,2));play()");
+    assert.equal(run('spoken.length'),1);
+    assert.ok(run('recording.idle'));
+  }
+});
+
+test('voice rescue asks for disambiguation, supports call sign, place and code, and always confirms',()=>{
+  const {run,get,presses}=announcementFixture();
+  run("board([pos(2,'day','sos'),pos(3,'lev','sos')]);speak('Экипаж, принимаю эвакуацию');complete()");
+  assert.match(run('spoken.at(-1)'),/Несколько/);
+  assert.equal(run('crewPending'),null);
+  for(const name of ['Экипаж, принимает эвакуацию на Левске','Экипаж, беру эвакуацию Beta','Экипаж, принимаю эвакуацию Бета','Экипаж, принимаю эвакуацию 56']){
+    run('speak('+JSON.stringify(name)+')');
+    assert.match(get('crewQuestion').textContent,/Beta.*Levski/);
+    run("speak('Экипаж подтверждаю');complete();speak('Экипаж отмена')");
+    assert.equal(run('packets.length'),0);
+  }
+  run("speak('Экипаж, принимаю запрос на эвакуацию двадцать');complete();speak('Экипаж подтверждаю')");
+  assert.equal(run("JSON.stringify(packets)"),run("JSON.stringify([{op:'rescue',act:'take',to:2,at:base,rev:0}])"));
+  assert.deepEqual(presses,[]);
+  run("crew.awaiting=null;board([{...pos(2,'day','sos'),rev:1,helper:1}],{ack:true});complete();speak('Экипаж прибыл на помощь');complete();speak('Экипаж подтверждаю')");
+  assert.equal(run('packets[1].act'),'arrive');
+  run("crew.awaiting=null;board([{...pos(2,'day','sos'),rev:2,helper:1,arrived:true}],{ack:true});complete();speak('Экипаж отменить вылет');complete();speak('Экипаж подтверждаю')");
+  assert.equal(run('packets[2].act'),'release');
+});
+test('new assignment, cancellation, timeout or mute invalidates a voice rescue preview',()=>{
+  for(const change of ["complete();board([])","board([{...pos(2,'day','sos'),helper:3,rev:1}])","window.feed('mute','')","complete();time+=16000"]){
+    const {run}=announcementFixture();
+    run("board([pos(2,'day','sos')]);speak('Экипаж беру эвакуацию');"+change+";speak('Экипаж подтверждаю')");
+    assert.equal(run('packets.length'),0,change);
+    assert.equal(run('crewPending'),null,change);
+  }
+});
+test('a caller hears who is en route, no repeated SOS on arrival, all locales accept',()=>{
+  for(const [language,command] of [['ru','Экипаж принимаю эвакуацию'],['en','Crew accept evacuation'],['de','Crew Evakuierung übernehmen'],['zh','全员接受撤离']]){
+    const {run}=announcementFixture(language);
+    run("board([pos(1,'lev','sos')]);board([{...pos(1,'lev','sos'),helper:2,rev:1}]);play();complete()");
+    assert.match(run("spoken[0]"),/Alfa.*Me/);
+    run("board([{...pos(1,'lev','sos'),helper:2,rev:2,arrived:true}]);play();complete()");
+    assert.equal(run('spoken.length'),2);
+    run("board([pos(2,'lev','sos')]);speak("+JSON.stringify(command)+");complete();speak(crewPhrase('confirm'))");
+    assert.equal(run('packets.at(-1).act'),'take');
+  }
 });

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src wss://0.peerjs.com; script-src 'self' file: 'wasm-unsafe-eval'; worker-src blob:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; form-action 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src wss://0.peerjs.com wss://rooms-production-b6be8285.up.railway.app; script-src 'self' file: 'wasm-unsafe-eval'; worker-src blob:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; form-action 'none'; base-uri 'none'">
   <title>Handsoff SC</title>
   <link rel="stylesheet" href="panel.css">
   <script defer src="language.js"></script>
@@ -17,6 +17,8 @@
   <script defer src="room.js"></script>
   <script defer src="peerjs.js"></script>
   <script defer src="internet.js"></script>
+  <script defer src="planner.js"></script>
+  <script defer src="cloud.js"></script>
   <script defer src="crew.js"></script>
   <script defer src="panel.js"></script>
 </head>
@@ -25,6 +27,7 @@
   <header>
     <div class="brand"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M16 1L31 30 16 22 1 30ZM16 10L10 22 16 18 22 22Z"/></svg>Handsoff SC</div>
     <button id="edit" aria-label="Редактор кнопок и профили"><span id="ship"></span><svg viewBox="0 0 24 24"><path d="M4 16 17 3l4 4L8 20l-5 1z M14 6l4 4"/></svg></button>
+    <button id="skyOpen" hidden aria-label="Карта систем" title="Stanton · Pyro · Nyx"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m17 7-3 7-7 3 3-7Z"/></svg></button>
     <button id="crewOpen" aria-label="Экипаж" title="Handsoff Crew"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 6 0 0 1 14 0v1M16 5a3 3 0 0 1 0 6M18 14q4 1 4 6"/></svg><i hidden id="crewBadge"></i></button>
     <button id="stats" aria-label="Телеметрия сервера"><svg viewBox="0 0 24 24"><path d="M1 12h5l4-9 4 18 4-9h5"/></svg><span id="rate">—</span> FPS</button>
     <button id="talk" aria-label="Голосовые команды"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4m-4 0h8"/></svg><span id="voiceBadge" hidden></span><i hidden id="mute"></i></button>
@@ -89,7 +92,11 @@
       <button id="crewDemo">Тренировка</button>
     </div>
     <div class="choices" id="crewRoute">
-      <button id="crewInternet">Интернет</button><button id="crewLan">Локальная сеть</button>
+      <button id="crewInternet">Интернет</button><button id="crewCloud">Постоянная</button><button id="crewLan">Локальная сеть</button>
+    </div>
+    <div id="crewSaved" class="choices" hidden>
+      <button id="crewReturn">Вернуться в комнату</button>
+      <button id="crewForget">Забыть ключ</button>
     </div>
     <form id="crewForm" autocomplete="off">
       <div class="crewPair">
@@ -99,6 +106,7 @@
       <label id="crewNetwork">Сеть комнаты<select id="crewAddress"></select></label>
       <label id="crewInvitation" hidden><span id="crewCodeLabel">Приглашение Crew</span><input id="crewCode" autocomplete="off" autocapitalize="characters" maxlength="100" placeholder="CREW1/…" type="password" spellcheck="false"></label>
       <p id="crewHint"></p>
+      <small id="crewTerms" hidden>Railway сохраняет позывные, роли и запросы до удаления или 90 дней без входа. Копии хранятся до 7 дней. Последний личный ключ остаётся на устройстве.</small>
       <button class="primary wide" id="crewConnect" type="submit"></button>
       <button id="crewCancelConnect" type="button" class="secondary wide" hidden>Отмена</button>
       <small id="crewPrivacy" hidden>PeerJS помогает установить связь. Участники могут видеть сетевые адреса друг друга. В некоторых сетях трафик идёт через TURN.</small>
@@ -110,13 +118,17 @@
       <button id="crewInvite">Пригласить</button>
       <button id="crewLock"></button>
       <button id="crewVoice">Голос</button>
+      <button id="crewPersonal" hidden>Личный ключ</button>
       <button id="crewLeave"></button>
     </div>
     <div id="crewShare" hidden>
       <small id="crewShareNote">Код действует до закрытия комнаты. Передавайте его только своим.</small>
       <div class="row"><input id="crewSecret" readonly aria-label="Приглашение Crew"><button class="secondary" id="crewCopy">Копировать</button></div>
       <button id="crewRotate" class="secondary wide" hidden>Сменить код</button>
+      <button id="crewLinkCopy" class="secondary wide" hidden>Копировать ссылку</button>
+      <input id="crewLinkText" readonly aria-label="Ссылка на комнату" hidden>
     </div>
+    <div id="crewPlanner" class="choices" hidden><button id="crewSupplies"></button><button id="crewSystems"></button><button id="crewMap"></button></div>
     <div class="crewGrid">
       <div>
         <div class="crewStrip"><span id="crewCount"></span><b id="crewScore"></b></div>
@@ -140,6 +152,7 @@
       </div>
     </div>
   </div>
+  <button class="secondary wide" id="crewDelete" hidden></button>
   <p id="crewError" role="alert"></p>
 </dialog>
 <dialog id="crewPrompt">
@@ -157,6 +170,12 @@
     </div>
     <small>Экран, вкладка и отсчёт сохраняются только здесь.</small>
   </div>
+  <fieldset id="crewAudio" hidden>
+    <legend>Озвучка экипажа</legend>
+    <label>Доклады о позиции и маршруте<input type="checkbox" role="switch" id="sayReports" checked></label>
+    <label>Помощь и эвакуация<input type="checkbox" role="switch" id="sayHelp" checked></label>
+    <small>Только на этом устройстве. Микрофон не нужен.</small>
+  </fieldset>
   <button class="secondary wide" id="syncOpen"><span>Синхронизация профилей</span><i></i></button>
   <div id="live" hidden><p id="liveText"></p><button class="secondary wide" id="disconnect">Отключиться</button></div>
   <form id="pair" autocomplete="off">
@@ -176,7 +195,7 @@
   </form>
   <button class="secondary wide" id="demo">Начать демо заново</button>
   <button class="secondary wide" id="languageSettings">Language · Язык · Sprache · 语言</button>
-  <small>Handsoff SC 0.7 · Star Citizen 5.0</small>
+  <small>Handsoff SC 0.14.0 · Star Citizen 5.0</small>
   <small>Независимый проект без поддержки и одобрения RSI и CIG. Профили хранятся на устройстве.</small>
 </dialog>
 <dialog id="editor" class="large">

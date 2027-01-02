@@ -10,8 +10,8 @@ android {
         applicationId 'local.vektor'
         minSdk 28
         targetSdk 35
-        versionCode 7
-        versionName '0.7.0'
+        versionCode 14
+        versionName '0.14.0'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
@@ -72,3 +72,14 @@ tasks.register('stageDesktop', Copy) {
     from configurations.desktopRuntime
     into layout.buildDirectory.dir('desktop-libs')
 }
+
+
+def plannerDir = layout.buildDirectory.dir('generated/crew-assets')
+tasks.register('bundleCrewPlanner', Exec) {
+    inputs.dir rootProject.file('crew-server/web')
+    inputs.files rootProject.file('tools/planner.cjs'), rootProject.file('windows/planner-adapter.js'), rootProject.file('windows/navigation-voice.js'), rootProject.file('windows/crew-announcements.js')
+    outputs.dir plannerDir
+    commandLine 'node', rootProject.file('tools/planner.cjs'), plannerDir.get().asFile
+}
+android.sourceSets.main.assets.srcDir(plannerDir)
+tasks.named('preBuild').configure { dependsOn 'bundleCrewPlanner' }

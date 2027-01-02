@@ -6,7 +6,7 @@ let crewAddressJob=0,crewPulse,crewVoiceOnly=false,crewBanner;
 const rosterRoles={pilot:'Пилот',copilot:'Второй пилот',gunner:'Стрелок',engineer:'Инженер',medic:'Медик',cargo:'Грузчик',scout:'Разведчик',crew:'Участник'};
 const taskNames={prepare:'Подготовиться к высадке',ramp:'Проверь рампу',cover:'Прикрой заход',assist:'Нужна помощь',regroup:'Общий сбор'};
 const answerNames={pending:'Жду ответа',ready:'Готов',wait:'Нужна минута',problem:'Проблема',sent:'Отправлено',accepted:'Принято',declined:'Отклонено',done:'Выполнено'};
-const crewErrors={badCode:'Введите 8 символов кода комнаты',noRoom:'Комната не найдена. Проверьте код и связь с ведущим.',signaling:'Не удалось связаться с PeerJS. Проверьте интернет или выберите локальную сеть.',traversal:'Не удалось установить WebRTC-соединение. Попробуйте другую сеть.',closed:'Ведущий закрыл комнату',rotate:'Не удалось сменить код. Прежний код действует.',reconnecting:'Связь прервалась. Переподключение…',ambiguous:'Уточните позывной получателя',identity:'Позывной до 20 символов. Начните с буквы или цифры.',denied:'Недоступно для этой роли',expired:'Запрос устарел',taken:'Позывной занят',full:'Достигнут лимит комнаты или запросов',gone:'Участие завершено',locked:'Вход закрыт',nobody:'Нет получателей на связи',duplicate:'Такой запрос уже активен',network:'Нет ответа. Проверьте приглашение, сеть и TCP 2944.',listen:'Не удалось открыть комнату. Проверьте адрес и порт 2944.',invalid:'Проверьте приглашение Crew',many:'Выберите нужный запрос в комнате',unknown:'Фраза экипажа не распознана',busy:'Дождитесь ответа комнаты'};
+const crewErrors={cloudNetwork:'Сервер Crew недоступен. Проверьте подключение.',access:'Неверный ключ создания комнат',missing:'Комната не найдена. Проверьте код.',storage:'Сохраните личный ключ вручную',inUse:'Этот личный ключ уже используется. Отключите другое устройство.',badCode:'Введите 8 символов кода комнаты',noRoom:'Комната не найдена. Проверьте код и связь с ведущим.',signaling:'Не удалось связаться с PeerJS. Проверьте интернет или выберите локальную сеть.',traversal:'Не удалось установить WebRTC-соединение. Попробуйте другую сеть.',closed:'Ведущий закрыл комнату',rotate:'Не удалось сменить код. Прежний код действует.',reconnecting:'Связь прервалась. Переподключение…',ambiguous:'Уточните позывной получателя',identity:'Позывной до 20 символов. Начните с буквы или цифры.',denied:'Недоступно для этой роли',expired:'Запрос устарел',taken:'Позывной занят',full:'Достигнут лимит комнаты или запросов',gone:'Участие завершено',locked:'Вход закрыт',nobody:'Нет получателей на связи',duplicate:'Такой запрос уже активен',network:'Нет ответа. Проверьте приглашение, сеть и TCP 2944.',listen:'Не удалось открыть комнату. Проверьте адрес и порт 2944.',invalid:'Проверьте приглашение Crew',many:'Выберите нужный запрос в комнате',unknown:'Фраза экипажа не распознана',busy:'Дождитесь ответа комнаты'};
 function crewError(code){
   const message=code?tr(crewErrors[code]||crewErrors.invalid):'';
   $('crewError').textContent=message;
@@ -29,6 +29,8 @@ const crewMe=()=>crewPerson(crewBoard?.me);
 function concealCrew(){
   $('crewShare').hidden=true;
   $('crewSecret').value='';
+  $('crewLinkCopy').hidden=$('crewLinkText').hidden=true;
+  $('crewLinkText').value='';
   $('crewCode').value='';
   $('crewCopy').textContent=tr('Копировать');
 }
@@ -41,10 +43,11 @@ function crewChoose(mode){
   if(crew)return;
   crewMode=mode;
   $('crewName').disabled=$('crewRole').disabled=$('crewAddress').disabled=$('crewCode').disabled=false;
-  const host=mode==='create',join=mode==='join',internet=preferInternet&&mode!=='demo';
-  $('crewRoute').hidden=mode==='demo'||!native?.crew;
+  const cloud=cloudChoice(),host=mode==='create',join=mode==='join',internet=!cloud&&preferInternet&&mode!=='demo';
+  $('crewRoute').hidden=mode==='demo'||(!native?.crew&&!crewBrowser);
+  $('crewLan').hidden=crewBrowser;
   $('crewInternet').setAttribute('aria-pressed',String(internet));
-  $('crewLan').setAttribute('aria-pressed',String(!internet));
+  $('crewLan').setAttribute('aria-pressed',String(!internet&&!cloud));
   $('crewInternet').disabled=!crewNetAvailable();
   $('crewLan').disabled=false;
   $('crewPrivacy').hidden=!internet;
@@ -57,21 +60,24 @@ function crewChoose(mode){
   if(!$('crewRole').dataset.chosen)$('crewRole').value=join?'crew':'pilot';
   for(const [id,m] of [['crewCreate','create'],['crewJoin','join'],['crewDemo','demo']]){
     $(id).setAttribute('aria-pressed',String(m===mode));
-    $(id).disabled=m!=='demo'&&!native?.crew&&!(crewBrowser&&crewNetAvailable());
+    $(id).disabled=m!=='demo'&&!native?.crew&&!(crewBrowser&&(crewNetAvailable()||cloudSupported()));
   }
-  $('crewNetwork').hidden=!host||internet||crewBrowser;
+  $('crewNetwork').hidden=!host||internet||cloud||crewBrowser;
   $('crewInvitation').hidden=!join;
   $('crewCode').required=join;
-  $('crewConnect').disabled=host&&!internet;
+  $('crewConnect').disabled=host&&!internet&&!cloud;
   $('crewConnect').textContent=tr(host?'Создать комнату':join?'Войти в комнату':'Начать тренировку');
   $('crewHint').textContent=tr(internet?(host?'Комната работает на вашем устройстве. Оставьте приложение открытым и сообщите друзьям короткий код.':'Введите код ведущего. Пробелы, дефис и регистр не важны.'):host?'Выберите адрес локальной сети или VPN. Держите приложение открытым.':join?
     'Попросите у ведущего приглашение Crew. Подключитесь к общей сети или VPN.':
     'Локальная тренировка с двумя виртуальными участниками. Сообщения остаются здесь.');
-  if(host&&!internet)crewPost({op:'ips',id:crewAddressJob=++crewJob});
+  cloudSetup();
+  if(host&&!internet&&!cloud)crewPost({op:'ips',id:crewAddressJob=++crewJob});
   crewError('');
 }
 function crewFinish(reason=''){
-  if(crew?.net)crew.net.close(crewBoard&&!crew.host?{op:'leave',secret:crew.token,seq:++crew.seq}:null);
+  if(!crew?.cloud)window.crewPlan?.announcements.reset();
+  if(crew?.cloud)cloudStop(crew);
+  else if(crew?.net)crew.net.close(crewBoard&&!crew.host?{op:'leave',secret:crew.token,seq:++crew.seq}:null);
   else if(crew?.kind==='create')crewPost({op:'stop'});
   else if(crew?.kind==='join'&&crewBoard){
     const body=JSON.stringify({op:'leave',secret:crew.token,seq:++crew.seq});
@@ -148,6 +154,7 @@ function crewHostView(){
 }
 function crewSubmit(message){
   if(!crew)return;
+  if(crew.cloud)return cloudSend(message);
   if(crewPoll){
     if(crewPoll.op==='poll'&&!crewPoll.next)crewPoll.next=message;
     else crewError('busy');
@@ -191,6 +198,7 @@ function crewResponse(id,value){
     if(!crewBoard){crewFinish('network');return;}
     if(crew.online){
       crew.online=false;
+      window.crewPlan?.announcements.reset();
       if(crewVoiceOnly)endVoice(true);
       if(crewPending?.q.op!=='exit')crewDismiss();
       crewError('network');
@@ -200,14 +208,14 @@ function crewResponse(id,value){
 }
 function crewEvent(raw){
   const e=JSON.parse(raw);
-  if(e.kind==='ips'&&!crew&&!preferInternet&&crewMode==='create'&&e.id===crewAddressJob){
+  if(e.kind==='ips'&&!crew&&!preferInternet&&!preferCloud&&crewMode==='create'&&e.id===crewAddressJob){
     $('crewAddress').innerHTML=e.value.filter(crewIP).map(ip=>'<option>'+ip+'</option>').join('');
     $('crewConnect').disabled=!e.value.length;
     if(!e.value.length)crewError('listen');
     return;
   }
   if(!crew)return;
-  if(crew.net)return;
+  if(crew.net||crew.cloud)return;
   if(e.kind==='listening'&&e.id===crew.id&&crew.kind==='create'){
     clearTimeout(crewDeadline);
     if(e.value)crewHostView();else crewFinish('listen');
@@ -233,11 +241,13 @@ function crewAlert(label){
 function crewUpdate(b){
   const previous=crewBoard;
   if(crew.online&&previous&&JSON.stringify(previous)===JSON.stringify(b))return;
+  const wasOnline=crew.online;
   crewBoard=b;
   crew.online=true;
+  window.crewPlan?.announcements.orders(wasOnline?previous:null);
   if(!previous){
     if(!crew.training)concealCrew();
-    crewPulse=setInterval(()=>{
+    if(!crew.cloud)crewPulse=setInterval(()=>{
       if(crew?.host)crewHostView();
       else if(crew&&!crewPoll&&(!crew.net||crew.net.channel?.open))crewSubmit({op:'poll'});
     },1500);
@@ -258,13 +268,13 @@ function crewOptions(list,dict,value){
   return list.map(k=>'<option value="'+k+'" '+(value===k?'selected':'')+'>'+tr(dict[k])+'</option>').join('');
 }
 function crewDraw(){
-  const b=crewBoard, mine=crewMe(), lead=!!crew.host;
+  const b=crewBoard, mine=crewMe(), lead=crewLead();
   const online=crew.online;
   $('crewBoard').hidden=false;
   $('crewSetup').hidden=true;
   $('crewBoard').classList.toggle('lost',!online);
   $('crewOpen').classList.add('inRoom');
-  $('crewSignal').textContent=!online?tr('Нет связи'):crew.training?tr('Тренировка'):crew.invitesPaused?
+  $('crewSignal').textContent=!online?tr('Нет связи'):crew.training?tr('Тренировка'):crew.cloud?tr('Постоянная'):crew.invitesPaused?
     tr('Вход временно недоступен'):(crew.net?tr('Интернет'):b.people[0].name)+' · '+tr('Связь');
   $('crewCount').textContent=tr('Экипаж')+' · '+b.people.length;
   const ready=b.people.filter(p=>p.online&&p.ready==='ready').length;
@@ -272,7 +282,9 @@ function crewDraw(){
   $('crewInvite').hidden=crew.kind!=='create';
   $('crewLock').hidden=crew.kind!=='create';
   $('crewLock').textContent=tr(b.locked?'Открыть вход':'Закрыть вход');
-  $('crewLeave').textContent=tr(lead?'Закрыть комнату':'Выйти');
+  $('crewLeave').textContent=tr(crew.cloud?'Отключиться':lead?'Закрыть комнату':'Выйти');
+  $('crewPersonal').hidden=$('crewDelete').hidden=!crew.cloud;
+  $('crewDelete').textContent=tr(lead?'Удалить комнату':'Покинуть состав');
   $('crewVoice').disabled=!online;
   $('crewCheck').hidden=!lead;
   $('crewCheck').textContent=tr(b.round?'Повторить проверку':'Проверка готовности');
@@ -288,10 +300,10 @@ function crewDraw(){
       (lead&&p.id!==1&&!crew.training?'<button data-remove="'+p.id+'" aria-label="'+tr('Исключить')+' · '+text+'">×</button>':'')+'</div>';
   }).join('');
   if(crew.roster!==roster){$('crewRoster').innerHTML=roster;crew.roster=roster;}
-  const targets=b.people.filter(p=>p.id!==b.me&&p.online);
+  const targets=b.people.filter(p=>p.id!==b.me&&(p.online||crew.cloud));
   const target=$('crewTarget');
   const to=target.value;
-  const options='<option value="0">'+tr('Всем')+'</option>'+targets.map(p=>'<option value="'+p.id+'">'+escapeText(p.name)+'</option>').join('');
+  const options='<option value="0">'+tr('Всем')+'</option>'+targets.map(p=>'<option value="'+p.id+'">'+escapeText(p.name)+(p.online?'':' · '+tr('Нет связи'))+'</option>').join('');
   if(crew.targets!==options){
     target.innerHTML=options;crew.targets=options;
     if(targets.some(p=>String(p.id)===to))target.value=to;
@@ -322,15 +334,22 @@ function crewDraw(){
 }
 function crewDismiss(){
   if(crewPending)clearTimeout(crewPending.timer);
+  if(crewPending?.q?.op==='rescue'&&spokenTurn){stopReading();nextPhrase();}
+  if(crewPending?.named){
+    $('crewYes').hidden=false;
+    stopReading();
+    nextPhrase();
+  }
   crewPending=null;
   if($('crewPrompt').open)$('crewPrompt').close();
 }
 function crewStillValid(p){
   if(!crew?.online||p.session!==crew.id||performance.now()>=p.until)return false;
   const q=p.q;
+  if(q.op==='rescue')return window.crewPlan?.rescueValid(q);
   if(q.round!==undefined&&q.round!==crewBoard.round)return false;
   if(q.op==='ready'&&q.role!==crewMe().role)return false;
-  if(q.op==='order'&&q.to&&!crewPerson(q.to)?.online)return false;
+  if(q.op==='order'&&q.to&&(!crewPerson(q.to)||(!crew.cloud&&!crewPerson(q.to)?.online)))return false;
   if(q.op==='remove'&&!crewPerson(q.to))return false;
   if(q.op==='reply'){
     const o=crewBoard.orders.find(item=>item.id===q.order);
@@ -340,7 +359,8 @@ function crewStillValid(p){
 }
 function crewConfirm(){
   const p=crewPending;
-  if(!p)return;
+  if(!p||p.named)return;
+  if(p.accept){crewDismiss();p.accept();return;}
   const valid=p.q.op==='exit'||crewStillValid(p);
   crewDismiss();
   if(!valid){crewError('expired');return;}
@@ -354,7 +374,7 @@ function crewAsk(q,title,voice=false){
   if(!crewBoard||crewPending)return;
   crewError('');
   if(q.op!=='exit'&&!crew.online)return crewError('network');
-  if(q.op==='order'&&!crewBoard.people.some(p=>p.online&&p.id!==crewBoard.me&&(!q.to||p.id===q.to)))return crewError('nobody');
+  if(q.op==='order'&&!crewBoard.people.some(p=>p.id!==crewBoard.me&&(q.to?(p.id===q.to&&(p.online||crew.cloud)):p.online)))return crewError('nobody');
   if($('speaker')?.open)$('speaker').close();
   const byVoice=voice&&handsFree;
   crewPending={q,byVoice,session:crew.id,until:performance.now()+15000,timer:setTimeout(crewDismiss,15000)};
@@ -373,7 +393,7 @@ function crewReady(state,voice=false){
   else crewSubmit(q);
 }
 function crewCheck(voice=false){
-  if(!crew?.host)return crewError('denied');
+  if(!crewLead())return crewError('denied');
   const q={op:'check',round:crewBoard.round};
   if(voice||q.round)crewAsk(q,tr(q.round?'Повторить проверку':'Проверка готовности')+' · #'+(q.round+1),voice);
   else crewSubmit(q);
@@ -397,7 +417,7 @@ function crewPhrase(act){
   const words=crewWords[lang];
   return words[0]+(lang==='zh'?'，':', ')+words[crewActions.indexOf(act)];
 }
-function crewPhrases(){return crewActions.slice(1).map(crewPhrase).join(' · ');}
+function crewPhrases(){return [window.crewPlan?.examples(),...crewActions.slice(1).map(crewPhrase)].filter(Boolean).join(' · ');}
 function crewSpeech(text,continuous){
   const words=crewWords[lang],prefix=normalizeSpeech(words[0])+(lang==='zh'?'':' ');
   let phrase=normalizeSpeech(text);
@@ -415,7 +435,7 @@ function crewSpeech(text,continuous){
   let to=target;
   const addressed=[];
   for(const p of crewBoard.people){
-    if(p.id===crewBoard.me||!p.online)continue;
+    if(p.id===crewBoard.me||(!p.online&&!crew.cloud))continue;
     for(const label of [p.name,tr(rosterRoles[p.role])]){
       const name=normalizeSpeech(label)+(lang==='zh'?'':' ');
       if(phrase.startsWith(name)&&crewOrders.some(a=>normalizeSpeech(words[crewActions.indexOf(a)])===phrase.slice(name.length))){
@@ -442,20 +462,27 @@ function crewSpeech(text,continuous){
     const eligible=crewBoard.orders.filter(o=>o.replies.some(r=>r.id===crewBoard.me&&r.state===(act==='done'?'accepted':'sent')));
     if(eligible.length!==1)crewError(eligible.length?'many':'expired');
     else crewReply(eligible[0].id,act,true);
-  }else if(!continuous||phrase)crewError('unknown');
+  }else if(!act&&window.crewPlan?.voiceReport(phrase))return true;
+  else if(!continuous||phrase)crewError('unknown');
   return true;
 }
 
 function revealRoomCode(){
   if(crew?.kind!=='create'||!crewBoard)return;
-  $('crewShare').classList.toggle('shortCode',!!crew.net);
-  $('crewRotate').hidden=!crew.net;
+  $('crewShare').classList.toggle('shortCode',!!(crew.net||crew.cloud));
+  $('crewRotate').hidden=!(crew.net||crew.cloud);
+  $('crewLinkCopy').hidden=!crew.cloud;
+  $('crewLinkCopy').textContent=tr('Копировать ссылку');
+  $('crewLinkText').hidden=true;
+  $('crewLinkText').value='';
+  $('crewRotate').disabled=false;
   $('crewCopy').textContent=tr('Копировать');
-  $('crewShareNote').textContent=tr(crew.net?'Код комнаты · передайте только друзьям':'Код действует до закрытия комнаты. Передавайте его только своим.');
-  $('crewSecret').value=crew.net?displayRoomCode(crew.code):'CREW1/'+profileCode(crew);
+  $('crewShareNote').textContent=tr(crew.net||crew.cloud?'Код комнаты · передайте только друзьям':'Код действует до закрытия комнаты. Передавайте его только своим.');
+  $('crewSecret').value=crew.net||crew.cloud?displayRoomCode(crew.code):'CREW1/'+profileCode(crew);
   $('crewShare').hidden=false;
 }
 function initCrew(){
+  cloudInit();
   if(crewBrowser){
     $('crewVoice').hidden=$('crewCommands').hidden=true;
     $('crewShareNote').hidden=false;
@@ -470,8 +497,8 @@ function initCrew(){
   };
   $('crewDialog').onclose=()=>{concealCrew();};
   $('crewRole').onchange=()=>{$('crewRole').dataset.chosen='1';};
-  $('crewInternet').onclick=()=>{preferInternet=true;crewChoose(crewMode);};
-  $('crewLan').onclick=()=>{preferInternet=false;crewChoose(crewMode);};
+  $('crewInternet').onclick=()=>{preferCloud=false;preferInternet=true;crewChoose(crewMode);};
+  $('crewLan').onclick=()=>{preferCloud=false;preferInternet=false;crewChoose(crewMode);};
   $('crewCancelConnect').onclick=()=>{if(crew&&!crewBoard)crewFinish();};
   $('crewRotate').onclick=()=>crewAsk({op:'rotate'},tr('Сменить код? Подключённые игроки останутся в комнате.'));
   $('crewCreate').onclick=()=>crewChoose('create');
@@ -479,13 +506,23 @@ function initCrew(){
   $('crewDemo').onclick=()=>crewChoose('demo');
   $('crewForm').onsubmit=e=>{
     e.preventDefault();
+    if(cloudChoice())return cloudStart(crewMode,$('crewCode').value);
     const config=preferInternet&&crewMode!=='demo'?{internet:true,code:$('crewCode').value}:crewMode==='create'?{ip:$('crewAddress').value,key:randomSyncId()}:
       crewMode==='join'?crewParse($('crewCode').value):{};
     crewStart($('crewName').value.trim(),$('crewRole').value,crewMode,config);
   };
   $('crewInvite').onclick=()=>{
-    if(!$('crewShare').hidden){concealCrew();return;}
+    if(!$('crewShare').hidden&&(!crew.cloud||$('crewSecret').value!==crew.token)){concealCrew();return;}
     revealRoomCode();
+  };
+  $('crewLinkCopy').onclick=async()=>{
+    if(!crew?.cloud||!crewLead()||!readRoomCode(crew.code)||$('crewShare').hidden||$('crewLinkCopy').hidden)return;
+    const field=$('crewLinkText'),url='https://rooms-production-b6be8285.up.railway.app/#join='+displayRoomCode(crew.code);
+    field.value=url;field.hidden=false;field.focus();field.select();
+    try{
+      if(!document.execCommand?.('copy'))await navigator.clipboard.writeText(url);
+      if(field.value===url){field.hidden=true;$('crewLinkCopy').textContent=tr('Ссылка скопирована');}
+    }catch{if(field.value===url){field.focus();field.select();}}
   };
   $('crewCopy').onclick=async()=>{
     const field=$('crewSecret');

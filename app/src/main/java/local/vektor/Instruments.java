@@ -55,6 +55,16 @@ final class Instruments {
             try { j.put("debug", diagnostic(g.getDebug())); }
             catch (JSONException | IllegalArgumentException ignored) { /* Invalid stats must not interrupt flight. */ }
         }
+        // Named hierarchy is for this player's display only, including on foot and in EVA.
+        ActorState actor = f.getActor().getState();
+        if (g.getStateValue() == 3 && actor.hasLocation()) {
+            JSONArray places = new JSONArray();
+            for (LocationName p : actor.getLocation().getHierarchyList()) {
+                if (p.getId().isEmpty() && p.getDisplayName().isEmpty()) continue;
+                places.put(new JSONObject().put("id",p.getId()).put("name",p.getDisplayName()));
+            }
+            if (places.length() > 0) j.put("location",places);
+        }
         j.put("shipKey", shipKey(f));
         String note = g.getStateValue() == 2 ? "Загрузка игры" :
             g.getStateValue() != 3 ? "Войдите в игру" :
@@ -114,7 +124,7 @@ final class Instruments {
             VehicleQuantumTravel q = v.getQuantumTravel();
             j.put("drive", q.getStateValue()).put("spool", q.getSpoolRatio())
              .put("cal", q.getCalibrationRatio());
-            if (q.hasDestination()) j.put("dest", q.getDestination().getDisplayName());
+            if (q.hasDestination()) j.put("dest", q.getDestination().getDisplayName()).put("destId",q.getDestination().getId());
             if (q.hasEtaSeconds()) j.put("eta", q.getEtaSeconds());
             if (q.hasRemainingDistanceM()) j.put("distance", q.getRemainingDistanceM());
         }

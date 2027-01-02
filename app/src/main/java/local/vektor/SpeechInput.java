@@ -70,11 +70,16 @@ final class SpeechInput {
             owner.runOnUiThread(() -> { if (active == id) send.accept("listening", id + "|"); });
             VoiceClip clip=new VoiceClip(handsFree);
             byte[] block=new byte[CHUNK*2];
+            boolean started=false;
             while(active==id){
                 int n=recorder.read(block,0,block.length,AudioRecord.READ_NON_BLOCKING);
                 if(n<0)throw new IllegalStateException();
                 if(n==0){SystemClock.sleep(10);continue;}
                 if(clip.push(block,n))break;
+                if(handsFree&&!started&&clip.hasSpeech()){
+                    started=true;
+                    owner.runOnUiThread(() -> { if(active==id)send.accept("voiceStart",id+"|"); });
+                }
             }
             if(active!=id)return;
             if(!clip.complete())finish(id,handsFree?"retry":"micError","Не слышно конца фразы. Повторите команду в тишине.");

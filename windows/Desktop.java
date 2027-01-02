@@ -31,10 +31,15 @@ public final class Desktop {
             send("listening",id+"|");
             byte[] block=new byte[640];
             VoiceClip clip=new VoiceClip(continuous);
+            boolean started=false;
             while(ticket==id){
                 int n=line.read(block,0,block.length);
                 if(n<=0)throw new IOException();
                 if(clip.push(block,n))break;
+                if(continuous&&!started&&clip.hasSpeech()){
+                    started=true;
+                    send("voiceStart",id+"|");
+                }
             }
             if(ticket!=id)return;
             if(!clip.complete())send(continuous?"retry":"micError",id+"|Не слышно конца фразы. Повторите команду в тишине.");

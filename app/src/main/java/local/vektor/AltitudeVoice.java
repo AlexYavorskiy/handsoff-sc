@@ -7,6 +7,7 @@ import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
 import java.util.Set;
+import java.util.function.IntConsumer;
 
 // UI thread only. Zero prepares a local voice, -1 cancels, positive values replace speech.
 // Never enqueue readings received during initialization.
@@ -18,14 +19,25 @@ final class AltitudeVoice {
     private String language;
     private boolean ready;
     private int generation;
+    // A separate instance handles spoken replies. Only one utterance can be outstanding.
+    private int ticket;
+    private String answer;
+    private final IntConsumer completion;
 
     AltitudeVoice(Context context, Runnable unavailable) {
+        this(context, unavailable, null);
+    }
+
+    AltitudeVoice(Context context, Runnable unavailable, IntConsumer completion) {
         this.context = context.getApplicationContext();
+        this.completion = completion;
         this.unavailable = unavailable;
     }
 
     void close() {
         generation++;
+        ticket = 0;
+        answer = null;
         ready = false;
         if (engine != null) {
             engine.stop();
@@ -36,8 +48,10 @@ final class AltitudeVoice {
 
     private void fail(int token) {
         if (token != generation) return;
+        int id = ticket;
         close();
-        unavailable.run();
+        if (completion == null) unavailable.run();
+        else if (id > 0) completion.accept(-id);
     }
 
     private void configure(int token, int result) {
@@ -55,15 +69,51 @@ final class AltitudeVoice {
                     engine.setSpeechRate(1.15f);
                     engine.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                         public void onStart(String id) { }
-                        public void onDone(String id) { }
-                        public void onError(String id) { main.post(() -> fail(token)); }
+                        public void onDone(String id) { main.post(() -> finished(token, id, true)); }
+                        public void onError(String id) { main.post(() -> finished(token, id, false)); }
+                        public void onStop(String id, boolean interrupted) { if (completion != null) onError(id); }
                     });
                     ready = true;
+                    if (ticket > 0) speakAnswer();
                     return;
                 }
             }
         } catch (RuntimeException ignored) { }
         fail(token);
+    }
+
+    private void finished(int token, String id, boolean ok) {
+        if (token != generation) return;
+        if (completion == null) {
+            if (!ok && id.startsWith("alt-")) fail(token);
+        } else if (ticket > 0 && Integer.toString(ticket).equals(id)) {
+            int done = ticket;
+            ticket = 0;
+            completion.accept(ok ? done : -done);
+        }
+    }
+
+    void reply(String lang, String text, int id) {
+        if (id <= 0) { close(); return; }
+        if (text == null || text.isEmpty() || text.length() > 3500 ||
+                lang == null || !lang.matches("ru|en|de|zh")) {
+            completion.accept(-id);
+            return;
+        }
+        update(lang, 0);
+        if (engine == null) { completion.accept(-id); return; }
+        answer = text;
+        ticket = id;
+        if (ready) speakAnswer();
+    }
+
+    private void speakAnswer() {
+        String text = answer;
+        answer = null;
+        try {
+            if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, Integer.toString(ticket))
+                    == TextToSpeech.ERROR) fail(generation);
+        } catch (RuntimeException ignored) { fail(generation); }
     }
 
     void update(String lang, int meters) {

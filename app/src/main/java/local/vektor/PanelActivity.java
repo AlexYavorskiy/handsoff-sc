@@ -26,8 +26,9 @@ public final class PanelActivity extends Activity {
     private volatile boolean stopped;
     private final java.util.concurrent.ExecutorService profileIO=java.util.concurrent.Executors.newSingleThreadExecutor();
     private SpeechInput microphone;
-    private AltitudeVoice altitude;
+    private AltitudeVoice altitude, replies;
     private CrewLink crew;
+    private android.webkit.ValueCallback<android.net.Uri[]> mapPicker;
 
     @Override @SuppressLint("SetJavaScriptEnabled")
     protected void onCreate(Bundle bundle) {
@@ -38,6 +39,9 @@ public final class PanelActivity extends Activity {
         altitude = new AltitudeVoice(this, () -> {
             if (visible && !stopped) send("altitudeError", "");
         });
+        replies = new AltitudeVoice(this, null, id -> {
+            if (visible && !stopped) send("uttered", Integer.toString(id));
+        });
         microphone = new SpeechInput(this, this::send);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON |
                              WindowManager.LayoutParams.FLAG_SECURE);
@@ -47,7 +51,7 @@ public final class PanelActivity extends Activity {
         WebSettings settings = panel.getSettings();
         settings.setAllowContentAccess(false);
         settings.setAllowFileAccess(false);
-        // Crew needs outbound WebSocket signaling. The asset CSP limits it to PeerServer.
+        // Crew needs outbound WebSocket signaling. The asset CSP permits only PeerServer and the Crew service.
         // Leave Android file and content access disabled. Never load a remote document.
         settings.setJavaScriptEnabled(true);
         panel.setWebViewClient(new WebViewClient() {
@@ -59,6 +63,21 @@ public final class PanelActivity extends Activity {
                 return null;
             }
             @Override public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest r) { return true; }
+        });
+        panel.setWebChromeClient(new android.webkit.WebChromeClient(){
+            @Override public boolean onShowFileChooser(WebView view,
+                    android.webkit.ValueCallback<android.net.Uri[]> callback, FileChooserParams params) {
+                if (!visible || mapPicker != null) return false;
+                android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
+                intent.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+                intent.setType("image/*");
+                intent.putExtra(android.content.Intent.EXTRA_MIME_TYPES, new String[]{"image/png","image/jpeg","image/webp"});
+                try {
+                    mapPicker=callback;
+                    startActivityForResult(intent, 873);
+                    return true;
+                } catch (android.content.ActivityNotFoundException ex) { mapPicker=null; return false; }
+            }
         });
         panel.addJavascriptInterface(new Controls(), "Vektor");
         FrameLayout root = new FrameLayout(this);
@@ -74,6 +93,15 @@ public final class PanelActivity extends Activity {
         }
         setContentView(root);
         panel.loadUrl("file:///android_asset/index.html");
+    }
+
+    @Override protected void onActivityResult(int requestCode,int resultCode,android.content.Intent data) {
+        super.onActivityResult(requestCode,resultCode,data);
+        if (requestCode==873 && mapPicker!=null) {
+            android.net.Uri uri=resultCode==RESULT_OK && data!=null ? data.getData() : null;
+            mapPicker.onReceiveValue(uri!=null && "content".equals(uri.getScheme()) ? new android.net.Uri[]{uri} : null);
+            mapPicker=null;
+        }
     }
 
     private void send(String event, String value) {
@@ -117,6 +145,11 @@ public final class PanelActivity extends Activity {
             return json != null && json.length() < 256 &&
                 getSharedPreferences("layout",MODE_PRIVATE).edit().putString("display",json).commit();
         }
+        @JavascriptInterface public void narrate(String language, String line, int ticket) {
+            runOnUiThread(() -> {
+                if (visible && !stopped) replies.reply(language, line, ticket);
+            });
+        }
         @JavascriptInterface public void altitude(String lang, int meters) {
             long created = SystemClock.elapsedRealtime();
             runOnUiThread(() -> {
@@ -138,8 +171,31 @@ public final class PanelActivity extends Activity {
             return json!=null && json.length()<530000 &&
                 getSharedPreferences("sync",MODE_PRIVATE).edit().putString("base",json).commit();
         }
+        @JavascriptInterface public void openUEX(String url) {
+            if (url==null || url.length()>1024 ||
+                !url.matches("https://uexcorp[.]space/(?:(?:commodities|items)/info/name/[a-z0-9-]+/|commodities/|search[?]q=[A-Za-z0-9%._~!*'()-]+)")) return;
+            runOnUiThread(()->{
+                if (!visible || stopped) return;
+                try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))); }
+                catch (android.content.ActivityNotFoundException ignored) {}
+            });
+        }
         @JavascriptInterface public void crew(String message) {
             if(!stopped && message!=null && message.length()<=65536) crew.dispatch(message);
+        }
+        @JavascriptInterface public void cloudKey(String value) {
+            if(stopped)return;
+            profileIO.execute(()->{
+                try{
+                    PairingStore vault=new PairingStore(PanelActivity.this,true);
+                    if(value==null){
+                        String stored=vault.read();
+                        runOnUiThread(()->{if(!stopped)send("cloudKey",stored);});
+                    }else if(!value.matches("(?:[A-F0-9]{32})?") || !vault.save(value))throw new IOException();
+                }catch(Exception e){
+                    runOnUiThread(()->{if(!stopped)send("cloudFailed","");});
+                }
+            });
         }
         @JavascriptInterface public void sync(String encoded) {
             if(stopped||encoded==null||encoded.length()>3000000)return;
@@ -212,6 +268,7 @@ public final class PanelActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         visible = true;
+        send("foreground", "");
     }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results) {
         super.onRequestPermissionsResult(code,permissions,results);
@@ -220,6 +277,7 @@ public final class PanelActivity extends Activity {
     @Override protected void onStop() {
         visible = false;
         altitude.close();
+        replies.close();
         microphone.cancel();
         stopLink();
         send("background", "");
@@ -232,9 +290,11 @@ public final class PanelActivity extends Activity {
     }
     @Override protected void onDestroy() {
         stopped=true;
+        if (mapPicker!=null) { mapPicker.onReceiveValue(null); mapPicker=null; }
         crew.close();
         profileIO.shutdown();
         altitude.close();
+        replies.close();
         microphone.destroy();
         stopLink();
         panel.removeJavascriptInterface("Vektor");

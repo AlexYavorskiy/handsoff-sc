@@ -26,5 +26,7 @@ final class VoiceClip {
         }
         return size==bytes.length || (loud>=RATE/8 && quiet>RATE*3/5);
     }
+    // Once speech has started it stays latched until this clip is handed to TinyASR.
+    boolean hasSpeech(){return loud>=RATE/8;}
     boolean complete(){return quiet>=RATE/6 && size>=RATE/2;}
 }

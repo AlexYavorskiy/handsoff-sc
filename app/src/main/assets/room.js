@@ -7,7 +7,7 @@ const crewAnswers=['sent','accepted','declined','done'];
 const crewName=s=>typeof s==='string' && /^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} _.-]{0,19}$/u.test(s) && s===s.trim();
 const personalKey=s=>typeof s==='string'&&/^[A-F0-9]{32}$/.test(s);
 const crewLimit=16;
-function createCrew(name,role,secret,clock=()=>performance.now()){
+function createCrew(name,role,secret,clock=()=>performance.now(),persistent=false){
   const members=[], orders=[];
   let serial=0,orderId=0,round=0,locked=false;
   function add(name,role,secret){
@@ -16,7 +16,24 @@ function createCrew(name,role,secret,clock=()=>performance.now()){
     return person;
   }
   if(!crewName(name)||!crewRoles.includes(role)||!personalKey(secret))throw Error('identity');
-  const owner=add(name,role,secret);
+  let owner=add(name,role,secret);
+  // Cloud snapshots contain only durable fields. Connections and readiness are transient.
+  if(persistent && persistent.members){
+    ({serial,orderId,round,locked}=persistent);
+    members.length=0;
+    for(const {id,name,role,secret} of persistent.members)
+      members.push({id,name,role,secret,last:0,online:false,ready:'pending',seq:0,error:''});
+    owner=members[0];
+    orders.push(...persistent.orders);
+  }
+  function exportState(){
+    return {serial,orderId,round,locked,orders,
+      members:members.map(({id,name,role,secret})=>({id,name,role,secret}))};
+  }
+  function disconnect(token){
+    const p=members.find(m=>m.secret===token);
+    if(p){p.online=false;p.ready='pending';p.seq=0;p.error='';}
+  }
   function remove(m){
     members.splice(members.indexOf(m),1);
     for(let i=orders.length-1;i>=0;i--){
@@ -26,6 +43,7 @@ function createCrew(name,role,secret,clock=()=>performance.now()){
     }
   }
   function expire(){
+    if(persistent)return;
     const now=clock();
     for(const m of [...members]){
       if(m===owner)continue;
@@ -65,7 +83,7 @@ function createCrew(name,role,secret,clock=()=>performance.now()){
         break;
       case 'order': {
         if(!crewOrders.includes(q.action))return 'denied';
-        const recipients=members.filter(p=>p!==m && p.online && (q.to===0||p===who));
+        const recipients=members.filter(p=>p!==m && (p.online||(persistent&&p===who)) && (q.to===0||p===who));
         if(!recipients.length)return 'nobody';
         if(orders.some(o=>o.author===m.id&&o.action===q.action&&o.to===q.to&&!done(o)))return 'duplicate';
         if(orders.filter(o=>o.author===m.id&&!done(o)).length>=4)return 'full';
@@ -123,7 +141,7 @@ function createCrew(name,role,secret,clock=()=>performance.now()){
       orders:orders.filter(o=>o.author===m.id||o.replies.some(r=>r.id===m.id))
         .map(o=>({...o,replies:o.replies.filter(r=>o.author===m.id||r.id===m.id).map(r=>({...r}))}))}};
   }
-  return {handle};
+  return persistent?{handle,exportState,disconnect}:{handle};
 }
 
 // Validate peer-supplied snapshots and rebuild them from an explicit list of fields.
@@ -151,3 +169,5 @@ function crewSnapshot(b){
   });
   return {me:b.me,round:b.round,locked:b.locked,people,orders};
 }
+
+if(typeof module!=='undefined'&&module.exports)module.exports={createCrew,crewRoles,crewName,personalKey};

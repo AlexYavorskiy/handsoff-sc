@@ -4,7 +4,7 @@
 
 本项目免费且独立开发，提供本地语音控制、按飞船型号切换的按钮布局和服务器遥测功能。项目未经 RSI 或 Cloud Imperium Games 认可或支持。
 
-[下载安卓版 APK](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-SC-0.7.0-Android.apk) · [下载 Windows 版 ZIP](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-SC-0.7.0-Windows-x64.zip) · [校验值](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/SHA256SUMS-0.7.0.txt) · [Crew 浏览器版](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-Crew-0.7.0.html) · [0.7.0 更新说明](https://github.com/AlexYavorskiy/handsoff-sc/releases/tag/v0.7.0)
+[下载安卓版 APK](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.14.0/Handsoff-SC-0.14.0-Android.apk) · [下载 Windows 版 ZIP](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.14.0/Handsoff-SC-0.14.0-Windows-x64.zip) · [校验值](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.14.0/SHA256SUMS-0.14.0.txt) · [Crew 浏览器版](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.14.0/Handsoff-Crew-0.14.0.html) · [0.14.0 更新说明](https://github.com/AlexYavorskiy/handsoff-sc/releases/tag/v0.14.0)
 
 ![演示模式下的飞行面板](handsoff-zh.jpg)
 
@@ -40,9 +40,17 @@
 
 可以使用笔记本电脑的触摸屏、鼠标和默认麦克风。面板窗口处于活动状态时，**1–9** 对应按钮编号，**F1–F5** 切换分区，**M** 打开语音或停止录音。对话框中禁用快捷键。连续驾驶操作和瞄准仍由游戏电脑控制。
 
-## 和朋友一起飞行
+## 撤离救援
 
-打开 **船员 → 创建 → 互联网**，输入呼号、选择角色并创建房间。只把八位房间码发给朋友。其他人可选 **加入 → 互联网**，也可以下载 [Crew 单文件客户端](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-Crew-0.7.0.html)，用支持 WebRTC 的浏览器打开。每个房间最多容纳 16 台设备，含房主。房主需要保持应用或浏览器标签页开启。人员到齐后，锁定房间并发起准备检查。
+在应用内打开 **船员 → 常驻房间 → 星系**，也可以直接打开[网页版地图](https://rooms-production-b6be8285.up.railway.app/)。创建常驻房间需要专用密钥。受邀成员只需链接或房间码。
+
+免提模式下，说“全员，求救 Levski”，再说“全员，确认”即可发出撤离请求。救援者说“全员，接受撤离”，核对呼号和地点后说“全员，确认”。若有多个请求，请附上地点或呼号。地图显示“救援者 → 求救者”。到达后说“全员，救援已抵达”，放弃任务时说“全员，取消出动”并确认。求救者可以撤回报告。游戏位置只在本机显示，房间共享玩家主动报告的地点。各设备可以单独关闭语音播报。
+
+[版本记录](../CHANGELOG.md)
+
+## 临时房间
+
+打开 **船员 → 创建 → 互联网**，输入呼号、选择角色并创建房间。只把八位房间码发给朋友。其他人可选 **加入 → 互联网**，也可以下载 [Crew 单文件客户端](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.14.0/Handsoff-Crew-0.14.0.html)，用支持 WebRTC 的浏览器打开。每个房间最多容纳 16 台设备，含房主。房主需要保持应用或浏览器标签页开启。人员到齐后，锁定房间并发起准备检查。
 
 浏览器支持角色分配、准备检查和手动请求。使用语音需要完整应用，并在 15 秒内确认指令。船员请求由玩家执行，不会自动操作飞船。房间运行在房主的设备上。互联网模式通过 PeerJS 建立连接，WebRTC 可能使用中继，参与者也可能看到彼此的网络地址。网络限制可能导致连接失败。练习模式和局域网模式无需外部信令服务。请勿向互联网开放 2942–2944 端口，也不要分享游戏口令或配置配对码。
 

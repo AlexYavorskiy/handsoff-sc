@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070e16">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Handsoff Crew</title>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/crew.css">
+  <link rel="stylesheet" href="/ops.css">
+  <script defer src="/room.js"></script>
+  <script defer src="/languages.js"></script>
+  <script defer src="/orbit.js"></script>
+  <link rel="stylesheet" href="/navigation.css">
+  <script defer src="/systems.js"></script>
+  <script defer src="/navigation.js"></script>
+  <script defer src="/ops.js"></script>
+  <script defer src="/web.js"></script>
+</head>
+<body>
+  <header><div class="wrap top">
+    <div class="brand"><img src="/mark.svg" alt="" width="42" height="42">Handsoff <b>Crew</b></div>
+    <nav><button id="roomTab" aria-pressed="true" data-icon="users" data-t="room"></button>
+      <button id="suppliesTab" aria-pressed="false" data-icon="manifest" data-t="supply" hidden></button>
+      <button id="navigationTab" aria-pressed="false" data-icon="copilot" data-t="navTab" hidden></button>
+      <button id="mapTab" aria-pressed="false" data-icon="map" data-t="map" hidden></button>
+      <button id="marketTab" aria-pressed="false" data-icon="box" data-t="prices"></button></nav>
+    <div class="utilities">
+      <select id="lang" aria-label="Language · Язык · Sprache · 语言"><option value="ru">RU</option><option value="en">EN</option><option value="de">DE</option><option value="zh">中文</option></select>
+      <button id="help" class="icon" data-icon="help" data-label="help"></button>
+    </div>
+  </div></header>
+  <main class="wrap">
+    <section id="lobby">
+      <div id="scene" aria-hidden="true">
+        <canvas id="sky" width="1000" height="1000"></canvas>
+        <div class="station"><small>NYX &nbsp; / &nbsp; 01</small><strong>Nyx I</strong><time id="clock"></time></div>
+      </div>
+      <section class="pane login">
+        <div id="tabs" class="tabs">
+          <button data-mode="join" data-t="join"></button><button data-mode="create" data-t="create"></button><button data-mode="resume" data-t="resume"></button>
+        </div>
+        <h1 id="welcome"></h1>
+        <div id="saved"></div>
+        <form id="enter" autocomplete="off">
+          <label><span id="accessLabel"></span>
+            <span class="codeLine"><input id="code" spellcheck="false" required maxlength="44" autocomplete="off" autocapitalize="characters"><button type="button" class="icon" id="codeLink" data-icon="link" data-label="copyInvite" hidden></button></span>
+          </label>
+          <div id="identity">
+            <label><span data-t="callsign"></span><input id="name" required maxlength="20" placeholder="Vega" spellcheck="false"></label>
+            <fieldset><legend data-t="role"></legend><div class="roles" id="roles"></div></fieldset>
+          </div>
+          <p id="entryError" class="error" role="alert"></p>
+          <button class="primary wide" id="submit"></button>
+          <button type="button" class="wide" id="cancel" data-t="cancel" hidden></button>
+        </form>
+        <button id="notice" class="muted textlink" data-icon="lock" data-t="data"></button>
+      </section>
+    </section>
+    <section id="board" hidden>
+      <div class="boardHead row">
+        <div><small id="status" role="status"></small><h1 data-t="team"></h1></div>
+        <div class="row"><button id="invite" class="primary" data-t="invite" data-icon="link"></button>
+        <button id="personal" data-t="key" data-icon="key"></button>
+        <button id="disconnect" data-t="disconnect" data-icon="exit"></button></div>
+      </div>
+      <div id="shortcuts">
+        <button id="supplyShortcut"><span data-t="supply"></span><strong class="mono" id="shortPack"></strong></button>
+        <button id="mapShortcut"><span data-t="opMap"></span><strong class="mono" id="shortMap"></strong></button>
+      </div>
+      <div class="columns">
+        <section class="pane">
+          <div class="row between"><h2 data-t="roster"></h2><span id="count" class="mono"></span></div>
+          <div id="members"></div>
+          <button id="leave" class="danger textlink"></button>
+        </section>
+        <div class="stack">
+          <section class="pane">
+            <div class="row between"><h2 data-t="readycheck"></h2><span id="readyCount" class="mono"></span></div>
+            <div id="progress"><div></div></div>
+            <div id="responses" class="row"></div>
+            <button id="check" class="wide"></button>
+          </section>
+          <section class="pane">
+            <h2 data-t="requests"></h2>
+            <form id="request"><div class="row"><label><span data-t="recipient"></span><select id="target"></select></label>
+              <label><span data-t="order"></span><select id="action"></select></label></div>
+              <button id="send" class="primary wide" data-icon="send" data-t="send"></button>
+            </form>
+            <div id="orders" aria-live="polite"></div>
+          </section>
+        </div>
+      </div>
+    </section>
+    <section id="supplies" class="ops" hidden>
+      <div class="boardHead row">
+        <div><small class="opStatus"></small><h1 data-t="manifest"></h1></div>
+        <div class="row"><button id="picker" data-t="catalog" data-icon="box"></button>
+        <button class="primary" data-t="addItem" data-icon="plus" id="addItem"></button></div>
+      </div>
+      <section class="pane">
+        <div class="row between"><h2 data-t="loaded"></h2><strong id="loadCount" class="mono"></strong></div>
+        <progress id="loadBar" value="0" max="1" data-label="loaded"></progress>
+        <div class="row between"><div id="loadFilters" class="tabs">
+          <button data-filter="all" data-t="allItems"></button><button data-filter="pending" data-t="needed"></button><button data-filter="mine" data-t="mine"></button>
+        </div><span class="muted" id="capacity"></span></div>
+        <div id="packing" aria-live="polite"></div>
+      </section>
+      <datalist id="catalogNames"></datalist>
+    </section>
+    <section id="navigation" class="ops" hidden></section>
+    <section id="map" class="ops" hidden>
+      <div class="boardHead row">
+        <div><small class="opStatus"></small><h1 data-t="opMap"></h1></div>
+        <div class="row"><button id="changeChart" data-t="background" data-icon="photo"></button>
+          <button class="primary" data-t="addPin" data-icon="plus" id="addPin"></button></div>
+      </div>
+      <div id="mapLayout">
+        <div class="pane plotting">
+          <div class="row between plotHead">
+            <span class="mono" id="gridStatus"></span>
+            <div class="row">
+              <button class="icon" id="minus" data-icon="minus" data-label="zoomOut"></button>
+              <button id="zoomReset" class="textlink" data-label="resetView">100%</button>
+              <button class="icon" id="plus" data-icon="plus" data-label="zoomIn"></button>
+            </div>
+          </div>
+          <div id="scrollMap">
+            <div id="chartArea">
+              <canvas id="grid" width="1600" height="960" aria-hidden="true"></canvas>
+              <div id="markers"></div>
+            </div>
+          </div>
+          <button id="retryImage" class="textlink" data-t="retryImage" hidden></button>
+          <p id="mapHint" class="muted" data-t="mapHint"></p>
+          <div id="legend"></div>
+        </div>
+        <section class="pane pinPanel">
+          <div class="row between"><h2 data-t="points"></h2><span id="pinCount" class="mono"></span></div>
+          <div id="pointList" aria-live="polite"></div>
+        </section>
+      </div>
+    </section>
+    <section id="market" hidden>
+      <small>UEX &nbsp; / &nbsp; STAR CITIZEN</small><h1 data-t="prices"></h1>
+      <div class="filters row"><input type="search" id="search" maxlength="70" data-label="search">
+        <select id="category" data-label="category"></select></div>
+      <p class="muted" data-t="priceHint"></p>
+      <div id="goods"></div>
+      <a id="more" target="_blank" rel="noopener noreferrer" data-t="more" data-icon="external"></a>
+    </section>
+  </main>
+  <footer class="wrap"><span>Handsoff Crew &nbsp; · &nbsp; 0.14.0</span><span data-t="independent"></span></footer>
+  <dialog id="dialog" aria-labelledby="modalHeading"><div class="row between"><h2 id="modalHeading"></h2><button class="icon" data-icon="close" id="close" data-label="cancel"></button></div><div id="modalBody"></div></dialog>
+  <div id="toast" role="status" hidden></div>
+</body></html>

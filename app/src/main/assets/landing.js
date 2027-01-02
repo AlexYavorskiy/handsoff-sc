@@ -1,10 +1,11 @@
 'use strict';
 // Display preferences are private to this installation. Never merge them into ship layouts.
 let displayRole='combined', callouts=false;
+const crewAudioPrefs={sayReports:true,sayHelp:true};
 const screenOptions={combined:'combined',instruments:'instrumentsOnly',buttons:'buttonsOnly'};
 const screenKey='handsoff.screen';
 function saveScreen(){
-  const raw=JSON.stringify({role:displayRole,page,job,callouts});
+  const raw=JSON.stringify({role:displayRole,page,job,callouts,...crewAudioPrefs});
   try{
     if(native?.saveDisplay){
       if(!native.saveDisplay(raw))throw Error('preferences');
@@ -74,6 +75,7 @@ function voiceUnavailable(){
   notify(tr('Нет локального голоса. Установите голос для языка приложения в настройках устройства.'));
 }
 function altitudeOutput(meters){
+  if(meters>0)window.crewPlan?.announcements.landing();
   voiceActive=true;
   if(native?.altitude){native.altitude(lang,meters);return;}
   // Standalone demo: do not use cloud voices.
@@ -186,7 +188,18 @@ function initLanding(){
     if(Number.isInteger(saved.page)&&pages[saved.page])page=saved.page;
     if(Number.isInteger(saved.job)&&professions[saved.job])job=saved.job;
     callouts=saved.callouts===true;
+    for(const id of Object.keys(crewAudioPrefs))crewAudioPrefs[id]=saved[id]!==false;
   }catch{}
+  $('crewAudio').hidden=!(native?.narrate&&window.crewPlan);
+  for(const id of Object.keys(crewAudioPrefs)){
+    const toggle=$(id);
+    toggle.checked=crewAudioPrefs[id];
+    toggle.onchange=()=>{
+      crewAudioPrefs[id]=toggle.checked;
+      window.crewPlan?.announcements.settings();
+      saveScreen();
+    };
+  }
   for(const [role,id] of Object.entries(screenOptions))$(id).onclick=()=>setScreen(role);
   $('announce').onclick=()=>{
     callouts=!callouts;

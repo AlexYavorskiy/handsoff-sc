@@ -10,7 +10,10 @@
   };
   window.Vektor={
     desktop:true,
+    openUEX(url){post('openUEX',url);},
+    narrate(language,line,ticket){post('narrate',language,line,ticket);},
     altitude(language,meters){post('altitude',language,meters);},
+    cloudKey(value){post('cloudKey',value);},
     crew(payload){post('crew',payload);},
     sync(payload){
       const job=JSON.parse(payload);

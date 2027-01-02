@@ -287,6 +287,16 @@ header>button:not(#link) svg{width:20px;height:20px;fill:none;stroke:currentColo
 #screenRole .choices{margin:9px 0}
 #screenRole .choices button{padding:4px;font-size:clamp(.78rem,3vw,.94rem)}
 #screenRole small{display:block;color:var(--dim)}
+#crewAudio{padding:0 0 14px;margin:0 0 14px;border:0;border-bottom:1px solid var(--line);min-inline-size:0}
+#crewAudio legend{font-weight:700;padding:0 0 4px}
+#crewAudio label{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;cursor:pointer}
+#crewAudio input{appearance:none;flex:none;width:42px;height:24px;min-height:0;margin:0;background:#23374a;border:1px solid #627a8e;border-radius:20px;cursor:pointer}
+#crewAudio input:before{content:"";display:block;width:16px;height:16px;margin:3px;border-radius:50%;background:#c9d8e6}
+#crewAudio input:checked{background:var(--mint);border-color:var(--mint)}
+#crewAudio input:checked:before{transform:translateX(18px);background:#0b2830}
+#crewAudio input:focus-visible{outline-offset:3px}
+#crewAudio small{margin-top:3px;color:var(--dim)}
+@media(forced-colors:active){#crewAudio input{appearance:auto}#crewAudio input:before{display:none}}
 #deck:not([data-role="combined"]) main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(230px,1fr)}
 #deck[data-role="buttons"][data-landing="true"] main{grid-template-rows:auto minmax(186px,1fr);gap:7px}
 #deck[data-role="buttons"] .key strong{font-size:clamp(.9rem, min(3.35vw,4.2vh),1.6rem)}
@@ -415,6 +425,8 @@ header>button:not(#link) svg{width:20px;height:20px;fill:none;stroke:currentColo
 .crewTask .choices,#crewPrompt .choices{margin-top:10px}
 #crewCommands{margin-top:15px;color:var(--ice);font-size:.88rem}
 #crewCommands summary{cursor:pointer;padding:9px 0}
+#crewPrompt .choices:has(#crewYes[hidden]){grid-template-columns:1fr}
+#crewConfirmHint{white-space:pre-line}
 #crewPrompt p{overflow-wrap:anywhere;font-size:1.15rem}
 #crewBoard.lost .crewGrid{opacity:.65}
 @media (max-width:720px){
@@ -460,4 +472,32 @@ header>button:not(#link) svg{width:20px;height:20px;fill:none;stroke:currentColo
  #crewShare.shortCode{display:block}
  #crewShare.shortCode #crewSecret{font-size:clamp(1rem,5vw,1.42rem);letter-spacing:.05em;padding:3px}
  #crewShare.shortCode button{padding:0 7px}
+}
+
+#crewRoute button,#crewSaved button{min-width:0;min-height:44px;padding:5px;font-size:clamp(.76rem,3vw,.89rem);overflow-wrap:anywhere}
+#crewSaved{margin-top:10px}
+#crewSaved #crewReturn{flex:1.55;color:var(--mint)}
+#crewTerms{margin:0 0 12px}
+#crewDelete{margin-top:12px;color:#ffad98}
+
+#crewLinkCopy,#crewLinkText{grid-column:1/-1;margin:0 0 8px;min-width:0;width:100%}
+#crewLinkCopy{min-height:44px}
+
+#crewWorkspace{width:min(1180px,98vw);max-width:98vw;height:96dvh;max-height:96dvh;padding:14px;background:#08121b}
+#crewPlanner{margin:12px 0}
+#crewPlanner button{color:#7fead4;border-color:#427f73}
+@media(max-width:640px){#crewWorkspace{padding:9px}}
+
+#skyOpen{color:var(--mint);min-width:40px}
+@media(max-width:600px){
+ header .brand{display:none}
+ header>button:not(#edit){min-width:36px;padding:0 4px}
+ #skyOpen{min-width:36px}
+ #crewPlanner{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ #crewPlanner button{min-width:0;padding:6px;overflow-wrap:anywhere}
+}
+@media(max-width:410px){
+ header #voiceBadge{display:none}
+ header #edit{min-width:32px}
+ header #link{font-size:.62rem}
 }

@@ -259,6 +259,7 @@ function startInternetRoom(session,code){
       crewPoll=null;
       if(crewPending?.q.op!=='exit')crewDismiss();
       session.online=false;
+      window.crewPlan?.announcements.reset();
       if(crewVoiceOnly)endVoice(true);
       crewDraw();
       crewError('reconnecting');

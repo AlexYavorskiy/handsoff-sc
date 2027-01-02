@@ -1,5 +1,30 @@
 # Handsoff SC · Changelog
 
+## Handsoff SC 0.14.0 · Crew rescue dispatch
+
+[Android APK](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.14.0/Handsoff-SC-0.14.0-Android.apk) · [Windows x64 ZIP](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.14.0/Handsoff-SC-0.14.0-Windows-x64.zip) · [Crew web app](https://rooms-production-b6be8285.up.railway.app/) · [Standalone Crew HTML](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.14.0/Handsoff-Crew-0.14.0.html) · [SHA-256](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.14.0/SHA256SUMS-0.14.0.txt)
+
+In **Crew → Persistent → Systems**, a pilot can accept a location-specific evacuation call by voice on Android and Windows or by tapping **Accept SOS** on the map. The hosted web app supports the same manual controls. Persistent room creation requires a private creation key. Invited crew members can join with the link or room code.
+
+- Say **“Crew, accept evacuation”**, listen to the call sign and location, then say **“Crew, confirm”**. If several calls are open, add the location or call sign. One pilot can take one SOS at a time. The server resolves simultaneous confirmations.
+- The map shows **rescuer → caller**, the destination and current status. A line connects recent reports in the same chart view when the rescuer has reported an origin. Reports are voluntary. Live game positions stay local.
+- Say **“Crew, arrived for rescue”** or **“Crew, cancel rescue”** and confirm. The caller clears the SOS. If the last rescuer screen disconnects, the call reopens. Reports expire after 30 minutes and clear on a service restart.
+
+### Changes since the previous public release
+
+Versions 0.8.0–0.13.0 were development builds. This release includes their changes.
+
+| Version | Changes |
+| --- | --- |
+| 0.13.0 | Local voice announcements for incoming reports, help and evacuation. Separate switches per device and priority for urgent requests. |
+| 0.12.0 | Spoken navigation queries and two-step position reports. Say the place name yourself to confirm. |
+| 0.11.0 | Maps of Stanton, Pyro and Nyx, 51 named locations, private local position and shared crew reports. |
+| 0.10.0 | Shared supplies, UEX links, operation maps, live pins and a custom background for the room. |
+| 0.9.0 | Hosted Crew web app and invitation links. Friends can join from a browser. |
+| 0.8.0 | Persistent rooms with individual return keys, roles, membership and reconnection. |
+
+Windows ships as an unsigned portable application. The Android package uses the existing release signing key. Testing used simulated telemetry, synthetic speech and test rooms. Physical Android hardware, live microphone recognition and an in-game rescue still need field testing.
+
 ## Handsoff SC 0.7.0 · Crew, landing assistant and profile sync
 
 [Android APK](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-SC-0.7.0-Android.apk) · [Windows x64 ZIP](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-SC-0.7.0-Windows-x64.zip) · [Crew HTML](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/Handsoff-Crew-0.7.0.html) · [SHA-256](https://github.com/AlexYavorskiy/handsoff-sc/releases/download/v0.7.0/SHA256SUMS-0.7.0.txt)
